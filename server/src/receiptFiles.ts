@@ -18,8 +18,8 @@ export function validateDocumentBytes(bytes: Buffer, fileName: string, mimeType:
   if (!fileName || fileName.length > 255 || /[/\\\u0000-\u001f\u007f]/.test(fileName) || fileName === '.' || fileName === '..') {
     throw apiError(400, 'invalid_body', 'Provide a file name without paths or control characters (maximum 255 characters).');
   }
-  if (!bytes.length) throw apiError(400, 'invalid_body', 'The document is empty.');
-  if (bytes.length > MAX_DOCUMENT_BYTES) throw apiError(413, 'payload_too_large', 'The document exceeds the 10 MB limit.');
+  if (!bytes.byteLength) throw apiError(400, 'invalid_body', 'The document is empty.');
+  if (bytes.byteLength > MAX_DOCUMENT_BYTES) throw apiError(413, 'payload_too_large', 'The document exceeds the 10 MB limit.');
   const valid = mimeType === 'application/pdf' ? bytes.subarray(0, 5).toString('ascii') === '%PDF-'
     : mimeType === 'image/jpeg' ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
       : mimeType === 'image/png' ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))

@@ -107,7 +107,8 @@
     },
     "temp": {
       "rimraf": "4.4.1"
-    }
+    },
+    "tar": "8.0.5"
   },
   "allowScripts": {
     "electron-winstaller@5.4.0": true,

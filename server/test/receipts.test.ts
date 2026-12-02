@@ -47,6 +47,7 @@ describe('receipt retention', () => {
     const { app } = await makeApp();
     expect((await request(app).post('/api/v1/receipts?fileName=a.png').set('Content-Type', 'image/png').send(Buffer.from('not an image'))).status).toBe(400);
     expect((await upload(app, '../receipt.png')).status).toBe(400);
+    expect((await request(app).post('/api/v1/receipts?fileName=a.png&fileName=b.png').set('Content-Type', 'image/png').send(png)).status).toBe(400);
     expect((await request(app).post('/api/v1/receipts?fileName=a.png').set('Content-Type', 'image/png').send(Buffer.alloc(0))).status).toBe(400);
     expect((await request(app).post('/api/v1/receipts?fileName=a.svg').set('Content-Type', 'image/svg+xml').send('<svg/>')).status).toBe(415);
     expect((await request(app).get('/api/v1/receipts')).body.items).toHaveLength(0);
