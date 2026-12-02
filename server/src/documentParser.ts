@@ -23,7 +23,7 @@ export async function extractDocumentText(
   mimeType: string,
   options: { signal?: AbortSignal; timeoutMs?: number; tempRoot?: string } = {},
 ): Promise<DocumentTextResult> {
-  const type = validateDocumentBytes(bytes, fileName, mimeType, true);
+  const { mimeType: type } = validateDocumentBytes(bytes, fileName, mimeType, true);
   if (options.signal?.aborted) throw apiError(408, 'parse_cancelled', 'Document parsing was cancelled.');
   if (activeParses >= 2) throw apiError(429, 'parser_busy', 'The local parser is busy. Retry shortly; your receipt remains stored.');
   activeParses++;

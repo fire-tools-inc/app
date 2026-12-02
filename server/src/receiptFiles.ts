@@ -11,11 +11,14 @@ export const DOCUMENT_EXTENSIONS = {
 
 export type DocumentMimeType = keyof typeof DOCUMENT_EXTENSIONS;
 
-export function validateDocumentBytes(bytes: Buffer, fileName: string, mimeType: string, allowPdf = false): DocumentMimeType {
+export interface ValidDocument { fileName: string; mimeType: DocumentMimeType }
+
+/** Validates an uploaded document; `fileName` is `unknown` because query values may be arrays or objects. */
+export function validateDocumentBytes(bytes: Buffer, fileName: unknown, mimeType: string, allowPdf = false): ValidDocument {
   if (!Object.hasOwn(DOCUMENT_EXTENSIONS, mimeType) || (!allowPdf && mimeType === 'application/pdf')) {
     throw apiError(415, 'unsupported_document', 'Use a PDF, JPEG, PNG or WebP document; receipt storage accepts images only.');
   }
-  if (!fileName || fileName.length > 255 || /[/\\\u0000-\u001f\u007f]/.test(fileName) || fileName === '.' || fileName === '..') {
+  if (typeof fileName !== 'string' || !fileName || fileName.length > 255 || /[/\\\u0000-\u001f\u007f]/.test(fileName) || fileName === '.' || fileName === '..') {
     throw apiError(400, 'invalid_body', 'Provide a file name without paths or control characters (maximum 255 characters).');
   }
   if (!bytes.length) throw apiError(400, 'invalid_body', 'The document is empty.');
@@ -25,7 +28,7 @@ export function validateDocumentBytes(bytes: Buffer, fileName: string, mimeType:
       : mimeType === 'image/png' ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
         : bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP';
   if (!valid) throw apiError(400, 'invalid_body', 'The document bytes do not match the declared file type.');
-  return mimeType as DocumentMimeType;
+  return { fileName, mimeType: mimeType as DocumentMimeType };
 }
 
 export function documentFromRequest(req: Request, allowPdf = false) {
@@ -33,9 +36,7 @@ export function documentFromRequest(req: Request, allowPdf = false) {
   if (!Buffer.isBuffer(req.body)) {
     throw apiError(Object.hasOwn(DOCUMENT_EXTENSIONS, mimeType) ? 400 : 415, 'invalid_body', 'Send the document as raw binary bytes with its image or PDF Content-Type.');
   }
-  const fileName = typeof req.query.fileName === 'string' ? req.query.fileName : '';
-  const type = validateDocumentBytes(req.body, fileName, mimeType, allowPdf);
-  return { bytes: req.body, fileName, mimeType: type };
+  return { bytes: req.body, ...validateDocumentBytes(req.body, req.query.fileName, mimeType, allowPdf) };
 }
 
 export const documentBody = [
