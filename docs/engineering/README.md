@@ -104,6 +104,11 @@ instead.
   prune only obsolete pins after upgrades. Keep reviewed native pins when npm
   reports an implicit install script, even if the package sets `gypfile: false`;
   pruning those pins can bring the clean-install notices back.
+  `better-sqlite3-multiple-ciphers` is pinned to `false`: it ships N-API
+  prebuilds for every release target, which it loads before any `build/`
+  output, so its implicit `node-gyp rebuild` only adds a headers download.
+  That download breaks under the `tar` 8 override (node-gyp needs the tar 7
+  stream API), so keep the script denied.
   Older npm releases may not enforce this
   policy, so use an npm release supporting `install-scripts` when reviewing it.
   The `electron-updater`-scoped equality override replaces deprecated
