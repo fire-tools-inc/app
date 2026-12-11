@@ -946,6 +946,7 @@
       "off": "Desactivado",
       "on": "Activado",
       "warning": "Mientras esté activado, cualquier programa que se ejecute con tu cuenta de usuario y tenga el token puede leer y modificar tus datos de Fire Tools, incluso si la base de datos está cifrada. Desactívalo cuando ya no lo necesites.",
+      "agentNotice": "Fire Tools guarda tus datos en este dispositivo y nunca los publica. Un agente de IA es distinto: todo lo que lee de Fire Tools o de tus archivos se envía al proveedor de su modelo, que puede conservarlo salvo que tu cuenta tenga Zero Data Retention. Comprobarlo es tu responsabilidad.",
       "addressLabel": "Dirección",
       "addressHelp": "Solo pueden conectarse los programas de este ordenador. La dirección se mantiene tras cada reinicio.",
       "copyAddress": "Copiar dirección",

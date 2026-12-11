@@ -20,6 +20,7 @@ walkthrough and a screenshot so you can see exactly what to expect.
 - [Cashflow planning, savings goals and offline rules](./cashflow-planning.md)
 - [Net-worth tracker](./net-worth-tracker.md)
 - [Spreadsheet import and templates](./spreadsheet-import.md) (AI agent prompts: [net worth](./spreadsheet-import-agent-prompt.md), [expenses](./expense-import-agent-prompt.md), [investment operations](./operations-import-agent-prompt.md))
+- [CSV import of current and historical income, expenses, net worth, stocks and pensions](./csv-import.md)
 - [Questionnaire (guided setup)](./questionnaire.md)
 - [Use the Fire Tools API (scripts, apps and AI agents)](./api-access.md)
 - [Settings, language, data export](./settings.md)

@@ -86,6 +86,11 @@ tags:
       Whole-domain documents the app reads and writes: settings, calculator,
       assetAllocation, expenseTracker and netWorth. Revisions change on every
       write, including writes through the granular routes.
+  - name: Imports
+    description: >-
+      Deterministic CSV import of current and historical income, expenses, net
+      worth, stock and pension data. The server parses the file with fixed
+      rules, validates every row and writes the file in one transaction.
 
 # Optional bearer token: required only when the server is started with one.
 security:
@@ -237,6 +242,124 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/ConflictingChange' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  # ---------------------------------------------------------------------------
+  # CSV imports
+  # ---------------------------------------------------------------------------
+  /imports/csv:
+    get:
+      tags: [Imports]
+      summary: List the CSV datasets, their columns and templates
+      description: >-
+        One entry per dataset with every column, its aliases, whether it is
+        required, the accepted values and a template (header row plus one
+        fictional example row). The `category` column of `expenses` lists the
+        user's built-in and custom category ids.
+      operationId: listCsvImportDatasets
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CsvImportCatalog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /imports/csv/{dataset}/template:
+    parameters:
+      - $ref: '#/components/parameters/CsvDatasetPath'
+    get:
+      tags: [Imports]
+      summary: Download the template of a CSV dataset
+      operationId: getCsvImportTemplate
+      responses:
+        '200':
+          description: Header row and one fictional example row
+          content:
+            text/csv:
+              schema: { type: string }
+              example: "month,name,value,type,currency,fx_rate,id,note\n2026-03,Employer plan,21000.00,EMPLOYER,,,,\n"
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /imports/csv/{dataset}:
+    parameters:
+      - $ref: '#/components/parameters/CsvDatasetPath'
+    post:
+      tags: [Imports]
+      summary: Import a CSV file into a dataset
+      description: >-
+        Send the file as the request body (UTF-8, at most 10 MB). The first row
+        names the columns in any order; names are matched without case, spaces
+        or hyphens and unknown columns are ignored with a warning. The
+        delimiter (comma, semicolon or tab) is detected from the header row.
+
+
+        Every row is validated before anything is written. One invalid row
+        rejects the file with `400 invalid_body` and `details.errors` lists
+        each problem with its file line and column.
+
+
+        Records get ids that start with `csv-{dataset}-` and are derived from
+        the row (month and name or ticker for snapshots; date, amount and
+        description for transactions; the `id` column when present), so
+        importing a file again updates its records instead of duplicating
+        them. Amounts are stored in the tracker's currency; a row in another
+        currency needs `fx_rate`. `income` and `expenses` write the
+        `expenseTracker` domain; `net-worth`, `stocks` and `pensions` write
+        months of the `netWorth` domain. Net worth months created before the
+        current month are saved as finalized. An empty tracker is set up in
+        the currency from the user's settings.
+      operationId: importCsv
+      parameters:
+        - in: query
+          name: dryRun
+          schema: { type: boolean, default: false }
+          description: Validate against the database and return the summary without saving.
+        - in: query
+          name: replace
+          schema: { type: boolean, default: false }
+          description: >-
+            Also delete records an earlier import of this dataset created in
+            the months the file covers and that the file no longer contains.
+            Records written any other way are never deleted.
+        - in: query
+          name: decimal
+          schema: { type: string, enum: [dot, comma], default: dot }
+          description: Decimal separator of the numbers in the file.
+        - in: query
+          name: dateFormat
+          schema: { type: string, enum: [YYYY-MM-DD, DD/MM/YYYY, MM/DD/YYYY], default: YYYY-MM-DD }
+          description: Format of the dates in the file. `YYYY-MM-DD` is always accepted.
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string }
+            examples:
+              expenses:
+                summary: Two expenses
+                value: "date,amount,description,category,type\n2026-03-01,1250.00,Rent,HOUSING,NEED\n2026-03-07,18.50,Cinema,LIFESTYLE_LEISURE,WANT\n"
+              netWorth:
+                summary: Two months of balances
+                value: "month,type,name,value,subtype\n2025-12,CASH,Savings account,8000,SAVINGS\n2025-12,DEBT,Mortgage,190000,MORTGAGE\n2026-01,CASH,Savings account,8400,SAVINGS\n"
+              stocks:
+                summary: A holding over two months
+                value: "month,ticker,name,shares,price,class\n2025-12,VWCE,All-world ETF,120,110.00,ETF\n2026-01,VWCE,All-world ETF,125,118.40,ETF\n"
+      responses:
+        '200':
+          description: Imported, or validated when `dryRun` is true
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CsvImportResult' }
+        '400':
+          description: >-
+            `invalid_body`: the file or one of its rows is invalid, or the body
+            is not CSV text. Nothing was written. `invalid_param` for an
+            unknown option value.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CsvImportError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
 
   # ---------------------------------------------------------------------------
@@ -2029,6 +2152,11 @@ components:
       name: id
       required: true
       schema: { type: integer, format: int64 }
+    CsvDatasetPath:
+      in: path
+      name: dataset
+      required: true
+      schema: { $ref: '#/components/schemas/CsvDataset' }
     ExternalId:
       in: path
       name: externalId
@@ -2092,7 +2220,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     PayloadTooLarge:
-      description: The JSON body exceeds the route's limit (`payload_too_large`).
+      description: The request body exceeds the route's limit (`payload_too_large`).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -3510,6 +3638,109 @@ components:
             - $ref: '#/components/schemas/AssetAllocationDocument'
             - $ref: '#/components/schemas/ExpenseTrackerDocument'
             - $ref: '#/components/schemas/NetWorthDocument'
+
+    CsvDataset:
+      type: string
+      enum: [income, expenses, net-worth, stocks, pensions]
+
+    CsvImportColumn:
+      type: object
+      required: [name, required, description]
+      properties:
+        name:        { type: string, example: amount }
+        required:    { type: boolean }
+        description: { type: string }
+        aliases:
+          type: array
+          items: { type: string }
+          description: Other header names accepted for this column.
+        values:
+          type: array
+          items: { type: string }
+          description: Accepted values, matched without case.
+
+    CsvImportCatalog:
+      type: object
+      required: [maxBytes, options, datasets]
+      properties:
+        maxBytes: { type: integer, example: 10485760 }
+        options:
+          type: object
+          additionalProperties: { type: string }
+          description: Query options of the import route and what they do.
+        datasets:
+          type: array
+          items:
+            type: object
+            required: [id, title, description, domain, path, columns, template]
+            properties:
+              id:          { $ref: '#/components/schemas/CsvDataset' }
+              title:       { type: string }
+              description: { type: string }
+              domain:      { type: string, enum: [expenseTracker, netWorth] }
+              path:        { type: string, example: /imports/csv/expenses }
+              columns:
+                type: array
+                items: { $ref: '#/components/schemas/CsvImportColumn' }
+              template:    { type: string, description: Header row and one example row. }
+
+    CsvImportIssue:
+      type: object
+      required: [line, column, message]
+      properties:
+        line:    { type: integer, description: Line of the file; the header row is line 1. }
+        column:  { type: string, nullable: true }
+        message: { type: string }
+
+    CsvImportResult:
+      type: object
+      required: [dataset, domain, dryRun, applied, rows, created, updated, removed, currency, total, months, warnings, revision]
+      properties:
+        dataset:  { $ref: '#/components/schemas/CsvDataset' }
+        domain:   { type: string, enum: [expenseTracker, netWorth] }
+        dryRun:   { type: boolean }
+        applied:  { type: boolean, description: False for a dry run. }
+        rows:     { type: integer, description: Data rows read from the file. }
+        created:  { type: integer }
+        updated:  { type: integer, description: Rows that matched a record of an earlier import. }
+        removed:  { type: integer, description: Records deleted because of `replace`. }
+        currency: { type: string, description: Currency the amounts were stored in. }
+        total:
+          type: number
+          description: Sum of the row amounts after conversion. Debts and taxes count as negative.
+        months:
+          type: array
+          items:
+            type: object
+            required: [month, records, total]
+            properties:
+              month:   { type: string, example: '2026-03' }
+              records: { type: integer }
+              total:   { type: number }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/CsvImportIssue' }
+        revision: { type: integer, description: Revision of the domain after the request. }
+
+    CsvImportError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:    { type: string, example: invalid_body }
+            message: { type: string, example: The expenses CSV has 2 problems. Nothing was imported. }
+            details:
+              type: object
+              properties:
+                dataset:    { $ref: '#/components/schemas/CsvDataset' }
+                errorCount: { type: integer, description: Number of problems found. }
+                errors:
+                  type: array
+                  maxItems: 50
+                  items: { $ref: '#/components/schemas/CsvImportIssue' }
 
     Changeset:
       type: object

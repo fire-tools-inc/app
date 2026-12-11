@@ -164,6 +164,7 @@ export function ApiAccessSection({ collapsed, onToggle, hidden, sectionKey }: Ap
           </div>
 
           {unavailable && <p className="callout callout--info">{t('settings.apiAccess.unavailable')}</p>}
+          {!unavailable && <p className="callout callout--info">{t('settings.apiAccess.agentNotice')}</p>}
 
           {enabled && !unavailable && (
             <>

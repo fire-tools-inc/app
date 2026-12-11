@@ -60,7 +60,8 @@ npx @openapitools/openapi-generator-cli generate \
 | **Empty 204**    | Used for successful DELETEs                                                                 |
 
 Request bodies are limited to **2 MB**, except `/state/{domain}` which
-accepts up to **50 MB**. Malformed JSON returns `400 invalid_body`; an
+accepts up to **50 MB** and `/imports/csv/{dataset}` which accepts a
+`text/csv` file of up to **10 MB**. Malformed JSON returns `400 invalid_body`; an
 oversized body returns `413 payload_too_large`.
 Unexpected failures return a generic `500 internal_error`, with details
 recorded in the server logs. Expense and income amounts must be finite,
@@ -87,6 +88,8 @@ a domain whose revision changed, so writes through the granular routes or
 | `GET /state/{domain}` | `{ domain, instanceId, revision, initialized, data }`; `data` uses the app's own document shape, or `null` when the domain was never written |
 | `PATCH /state/{domain}` | Merge a Changeset (`set`, `upsert`, `delete`, `initialize`) in one transaction |
 | `PUT /state/{domain}` | Replace the domain with a Changeset in one transaction |
+| `GET /imports/csv` | Datasets (`income`, `expenses`, `net-worth`, `stocks`, `pensions`), their columns and templates |
+| `POST /imports/csv/{dataset}` | Import a CSV file in one transaction; `dryRun`, `replace`, `decimal`, `dateFormat` options. [User guide](../user/csv-import.md) |
 
 Changeset items are the app's entities (string `id`) plus `position` and, for
 monthly items, `year`/`month`. Any invalid item rejects the whole request with

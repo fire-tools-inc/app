@@ -99,6 +99,7 @@ passphrase-encrypted; the settings copy says so. Code: `electron/apiAccess.cjs`,
 | Batch changes in one transaction | `PATCH /state/{domain}` |
 | Replace a domain (destructive) | `PUT /state/{domain}` |
 | Single records | the existing domain routes, e.g. `POST /expense-tracker/expenses` |
+| Current and historical data from CSV files | `GET /imports/csv`, `POST /imports/csv/{dataset}` |
 
 Changesets have `set` (singletons), `upsert` (collections of records keyed by
 id) and `delete` (keys). Records use the app's own shapes plus `year`/`month`
@@ -110,6 +111,35 @@ Routes for questionnaire results, notifications, Monte Carlo runs and portfolio
 metadata are stored in the database but not displayed by the app yet; their
 OpenAPI descriptions say so.
 
+### CSV import
+
+`POST /imports/csv/{dataset}` (`server/src/routes/imports.ts`) takes a
+`text/csv` body of up to 10 MB for `income`, `expenses`, `net-worth`, `stocks`
+or `pensions`. It is deterministic by design: no model, heuristics or network
+calls take part.
+
+- `server/src/imports/csv.ts` reads the file (quotes, BOM, CRLF, delimiter
+  detected from the header). `server/src/imports/datasets.ts` declares each
+  dataset's columns and turns a row into one entity of a sync collection.
+- Every row is validated first; any problem answers `400 invalid_body` with
+  `details.errors[{ line, column, message }]` and nothing is written.
+- The write reuses the domain handlers behind `PATCH /state/{domain}` in one
+  immediate transaction, so validators, revision triggers and the app's
+  refresh behave as for any other client. `dryRun=true` runs the same
+  transaction and rolls it back.
+- Record ids are `csv-{dataset}-` plus a hash of the row identity (month and
+  name or ticker, or date, amount and description, or the `id` column), which
+  makes a re-import an update. `replace=true` deletes only records with that
+  prefix, in the months the file covers.
+- Amounts are converted to the tracker currency with the row's `fx_rate`;
+  there is no rate lookup. A tracker without a config row gets one in the
+  currency from settings. Net worth months created before the current month
+  are stored as frozen.
+- New datasets or columns: update `datasets.ts`, `docs/api/openapi.yaml`,
+  [the user guide](../user/csv-import.md) and the skill's
+  `references/import.md` together. `server/test/imports.test.ts` checks that
+  the built-in category list matches `src/types/expenseTracker.ts`.
+
 ## Agent skill
 
 [`.github/skills/using-fire-tools`](https://github.com/fire-tools-inc/app/tree/main/.github/skills/using-fire-tools)
@@ -117,7 +147,12 @@ is an [Agent Skills](https://agentskills.io/specification) package for people
 who want an agent to operate their Fire Tools data. The site publishes it at
 `/agents/using-fire-tools/` and lists it in `/llms.txt`. Its helper script reads
 the connection file, adds the token and refuses absolute URLs so the token
-never leaves the machine. Install steps for users:
+never leaves the machine. Its `import` command posts a CSV file from disk to
+the import route as a dry run unless `--apply` is passed, and prints only the
+summary, so file rows do not enter the model context. The skill makes the
+agent state, before touching financial data, that Fire Tools keeps data local
+while the agent's model provider may retain what the agent reads. Install
+steps for users:
 [Use the Fire Tools API](../user/api-access.md#connect-an-ai-agent).
 
 ## Try it with curl
