@@ -23,6 +23,7 @@ import { buildNotImplementedRouter } from './routes/notImplemented.js';
 import { buildUiPreferencesRouter } from './routes/uiPreferences.js';
 import { buildAdminRouter, type AdminState } from './routes/admin.js';
 import { buildSyncRouter } from './routes/sync.js';
+import { CSV_IMPORT_BODY_LIMIT_BYTES, buildImportsRouter, isCsvImportRoute } from './routes/imports.js';
 import { requireBearerToken } from './auth.js';
 import { logger } from './logger.js';
 import { createSettingsFileStore, migrateLegacySettingsFile, type SettingsFileStore } from './settingsFile.js';
@@ -79,7 +80,12 @@ export const buildApp = ({ db, env, dbPath, disableRateLimit, adminState, docume
   // Whole-domain state documents may be large; every other route keeps 2 MB.
   const stateJson = express.json({ limit: STATE_BODY_LIMIT_BYTES });
   const defaultJson = express.json({ limit: DEFAULT_BODY_LIMIT_BYTES });
-  app.use((req, res, next) => (isStateRoute(req.path) ? stateJson : defaultJson)(req, res, next));
+  // CSV imports arrive as the raw file; a JSON body there is left unparsed and rejected by the route.
+  const csvText = express.text({ type: ['text/csv', 'text/plain'], limit: CSV_IMPORT_BODY_LIMIT_BYTES });
+  app.use((req, res, next) => {
+    if (isCsvImportRoute(req.path)) return csvText(req, res, next);
+    return (isStateRoute(req.path) ? stateJson : defaultJson)(req, res, next);
+  });
 
   const v1 = express.Router();
   if (!disableRateLimit) {
@@ -129,6 +135,7 @@ export const buildApp = ({ db, env, dbPath, disableRateLimit, adminState, docume
   v1.use(buildBanksRouter(db));
   v1.use(buildUiPreferencesRouter(db));
   v1.use(buildSyncRouter(db, settingsFileStore));
+  v1.use(buildImportsRouter(db));
 
   let encryptedFlag = Boolean(env.passphrase);
   const state: AdminState = adminState ?? {
@@ -151,8 +158,14 @@ export const buildApp = ({ db, env, dbPath, disableRateLimit, adminState, docume
       res.status(400).json({ error: { code: 'invalid_body', message: 'Request body must be valid JSON.' } });
       return;
     }
+    if ('type' in err && (err.type === 'charset.unsupported' || err.type === 'encoding.unsupported')) {
+      res.status(400).json({ error: { code: 'invalid_body', message: 'Send the request body as uncompressed UTF-8 text.' } });
+      return;
+    }
     if ('type' in err && err.type === 'entity.too.large') {
-      const limitMb = isStateRoute(req.path) ? STATE_BODY_LIMIT_BYTES / MB : DEFAULT_BODY_LIMIT_BYTES / MB;
+      const limitBytes = isCsvImportRoute(req.path) ? CSV_IMPORT_BODY_LIMIT_BYTES
+        : isStateRoute(req.path) ? STATE_BODY_LIMIT_BYTES : DEFAULT_BODY_LIMIT_BYTES;
+      const limitMb = limitBytes / MB;
       res.status(413).json({ error: { code: 'payload_too_large', message: `Request body exceeds the ${limitMb} MB limit.` } });
       return;
     }
