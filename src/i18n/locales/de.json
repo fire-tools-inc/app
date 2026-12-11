@@ -946,6 +946,7 @@
       "off": "Aus",
       "on": "An",
       "warning": "Solange dies aktiviert ist, kann jedes Programm unter Ihrem Benutzerkonto, das das Token besitzt, Ihre Fire-Tools-Daten lesen und ändern, auch wenn die Datenbank verschlüsselt ist. Schalten Sie es aus, wenn Sie es nicht mehr brauchen.",
+      "agentNotice": "Fire Tools speichert Ihre Daten auf diesem Gerät und veröffentlicht sie nie. Bei einem KI-Agenten ist das anders: Alles, was er aus Fire Tools oder Ihren Dateien liest, wird an seinen Modellanbieter gesendet, der es speichern kann, sofern für Ihr Konto keine Zero Data Retention gilt. Das zu prüfen liegt in Ihrer Verantwortung.",
       "addressLabel": "Adresse",
       "addressHelp": "Nur Programme auf diesem Computer können sich verbinden. Die Adresse bleibt nach einem Neustart gleich.",
       "copyAddress": "Adresse kopieren",

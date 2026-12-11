@@ -167,6 +167,14 @@ doing so. Blur mode hides values visually, not from code or exports.
   constitute authentication; do not invent accounts or logout flows.
 - Keep imports, exports, legacy-data compatibility and demo guards consistent.
   Treat changing an authoritative store as a migration, not a silent fallback.
+- The CSV import (`/imports/csv`, `server/src/imports/`) stays deterministic:
+  no model calls, guessed categories or looked-up exchange rates. It validates
+  the whole file before writing, deletes only its own `csv-<dataset>-` records
+  and never weakens the default dry run of the agent helper's `import`.
+- Wherever an AI agent is invited to handle user finances (docs, the
+  `using-fire-tools` skill, Settings), keep the notice that Fire Tools stores
+  data locally while the agent's model provider may retain what the agent
+  reads, and that checking Zero Data Retention is the user's responsibility.
 - Gate AI model calls with `aiFeaturesEnabled` and per-action consent. Bulk
   disable cancels model requests and ignores late enrichment without clearing
   model configuration. Local OCR, parsers, capture/pairing and financial

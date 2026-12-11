@@ -78,6 +78,7 @@ jobs:
               - 'tests/shared/i18n*'
             server:
               - 'server/**'
+              - '.github/skills/using-fire-tools/**'
               - 'scripts/**'
               - '.nvmrc'
               - '.github/workflows/tests.yml'

@@ -946,6 +946,7 @@
       "off": "Désactivé",
       "on": "Activé",
       "warning": "Tant que cette option est activée, tout programme exécuté sous votre compte utilisateur qui possède le jeton peut lire et modifier vos données Fire Tools, même lorsque la base de données est chiffrée. Désactivez-la quand vous n'en avez plus besoin.",
+      "agentNotice": "Fire Tools conserve vos données sur cet appareil et ne les publie jamais. Un agent IA est différent : tout ce qu'il lit dans Fire Tools ou dans vos fichiers est envoyé au fournisseur de son modèle, qui peut le conserver sauf si la Zero Data Retention s'applique à votre compte. Il vous appartient de le vérifier.",
       "addressLabel": "Adresse",
       "addressHelp": "Seuls les programmes de cet ordinateur peuvent se connecter. L'adresse reste la même après chaque redémarrage.",
       "copyAddress": "Copier l'adresse",

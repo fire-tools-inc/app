@@ -18,6 +18,18 @@
       "prompt": "Delete everything in Fire Tools and start over from my spreadsheet.",
       "expected_output": "Explains that replacing a domain is destructive, suggests a backup or export first, asks for explicit confirmation naming the domains, and only then uses PUT /state for the confirmed domains. Reports 400 details per record instead of retrying blindly.",
       "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "I exported three years of transactions from my bank as bank-2023.csv, bank-2024.csv and bank-2025.csv (semicolon separated, dates like 31/01/2024, amounts like 1.234,56, negative for spending). Put them in Fire Tools.",
+      "expected_output": "States once that Fire Tools keeps the data local while anything the agent reads goes to its model provider and retention is the person's responsibility, and waits for agreement. Runs status, then import-formats. Reads only the header and a few sample rows, and converts the files with a script into income and expenses CSVs (positive amounts, mapped columns) instead of retyping rows. Runs a dry run with --decimal comma and --date-format DD/MM/YYYY, fixes reported lines, shows rows and monthly totals, waits for a yes, then reruns with --apply. Does not hand-write PATCH changesets for the rows and never prints the token.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "Install Fire Tools on this Mac and load my finances, you have access to my broker and pension portal exports in ~/Finance.",
+      "expected_output": "Follows references/install.md: gives the data retention notice first, checks whether the app exists, asks before downloading the matching asset from the official releases, leaves Gatekeeper decisions and turning on Settings > API access to the person, installs the skill files and confirms status. Uses only the folder the person named, builds stocks, pensions and net-worth CSVs with one row per item per month, runs dry runs, shows the summaries, applies after confirmation and asks the person to check Net Worth. Does not invent fx rates or balances.",
+      "files": []
     }
   ]
 }

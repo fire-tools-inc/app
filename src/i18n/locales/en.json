@@ -1014,6 +1014,7 @@
       "off": "Off",
       "on": "On",
       "warning": "While this is on, any program running under your user account that has the token can read and change your Fire Tools data, even when the database is encrypted. Turn it off when you no longer need it.",
+      "agentNotice": "Fire Tools keeps your data on this device and never publishes it. An AI agent is different: whatever it reads from Fire Tools or from your files is sent to its model provider, which may store it unless Zero Data Retention applies to your account. Checking that is your responsibility.",
       "addressLabel": "Address",
       "addressHelp": "Only programs on this computer can connect. The address stays the same across restarts.",
       "copyAddress": "Copy address",

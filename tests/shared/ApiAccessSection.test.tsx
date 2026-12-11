@@ -42,6 +42,7 @@ describe('ApiAccessSection', () => {
     render(<ApiAccessSection collapsed={false} onToggle={() => {}} />);
     await waitFor(() => expect(button('On').disabled).toBe(false));
     expect(screen.queryByText(FILE)).toBeNull();
+    expect(screen.getByText(/may store it unless Zero Data Retention applies/).className).toContain('callout--info');
 
     fireEvent.click(button('On'));
 

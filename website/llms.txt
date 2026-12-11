@@ -4,16 +4,29 @@
 
 Agents should install the `using-fire-tools` skill below and call the API only through its helper script, which reads the token from the app's connection file without printing it. Ask the user before writing, never request or reveal the token, and do not use the public demo for real data: it is read-only.
 
+Data notice to give the user before handling their finances: Fire Tools stores data only on the user's device and publishes nothing. The agent is separate: anything it reads (statements, exports, API responses) goes to its model provider, which may retain it unless Zero Data Retention applies to the user's account. Verifying that is the user's responsibility. Prefer the CSV import, which loads files from disk into the app without the rows passing through the model.
+
+## Setup steps for an agent
+
+1. Give the data notice above and wait for the user's OK.
+2. If Fire Tools is not installed, follow [Install and connect](https://fire-tools-inc.synctune.it/agents/using-fire-tools/references/install.md): official release only, ask before downloading or running an installer.
+3. The user turns on Settings > API access in the app. Do not try to enable it yourself.
+4. Install the skill files listed under Agents into your skills directory and run `node scripts/fire-tools-api.mjs status`.
+5. Import the user's data: build CSV files for `income`, `expenses`, `net-worth`, `stocks` and `pensions`, run `node scripts/fire-tools-api.mjs import <dataset> <file.csv>` (a dry run), show the summary, and rerun with `--apply` after a yes. Use only sources the user named.
+
 ## Agents
 
-- [Agent skill: using-fire-tools](https://fire-tools-inc.synctune.it/agents/using-fire-tools/SKILL.md): onboarding and monthly logging workflow, ground rules, errors
+- [Agent skill: using-fire-tools](https://fire-tools-inc.synctune.it/agents/using-fire-tools/SKILL.md): ground rules, CSV import, onboarding and monthly logging workflow, errors
+- [Install and connect](https://fire-tools-inc.synctune.it/agents/using-fire-tools/references/install.md): install the desktop app and the skill, what the user must do themselves
+- [CSV import](https://fire-tools-inc.synctune.it/agents/using-fire-tools/references/import.md): the five datasets, columns, currency rules, what an import changes
 - [Agent API reference](https://fire-tools-inc.synctune.it/agents/using-fire-tools/references/api.md): connection file, state endpoints, changesets, worked onboarding example
 - [Data model](https://fire-tools-inc.synctune.it/agents/using-fire-tools/references/data-model.md): enums, expense categories with Need/Want defaults, field rules
-- [Helper script](https://fire-tools-inc.synctune.it/agents/using-fire-tools/scripts/fire-tools-api.mjs): Node.js 18+ client that adds the token and refuses non-local targets
+- [Helper script](https://fire-tools-inc.synctune.it/agents/using-fire-tools/scripts/fire-tools-api.mjs): Node.js 18+ client that adds the token, refuses non-local targets and imports CSV files (dry run unless `--apply`)
 
 ## Docs
 
 - [Use the Fire Tools API](https://fire-tools-inc.synctune.it/docs/user/api-access.html): how a user turns on API access, calls it from scripts and installs the agent skill
+- [CSV import](https://fire-tools-inc.synctune.it/docs/user/csv-import.html): user guide to the five CSV files, options and troubleshooting
 - [Local API and storage sync](https://fire-tools-inc.synctune.it/docs/engineering/local-api.html): storage model, authentication, connection file, sync behaviour
 - [OpenAPI contract](https://fire-tools-inc.synctune.it/api/openapi.yaml): every route, request and response
 - [User guide](https://fire-tools-inc.synctune.it/docs/user/): what each tool does

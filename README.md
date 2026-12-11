@@ -57,7 +57,8 @@ endpoint. Always verify with your broker. Request limits are shown in
 | **Net Worth Tracker** | Monthly snapshots of assets, cash and pensions with historical charts. [Guide](docs/user/net-worth-tracker.md). |
 | **Guided setup** | A questionnaire that helps populate calculator inputs and allocation targets. [Guide](docs/user/questionnaire.md). |
 | **JSON / CSV Export and Import** | Portable calculator, allocation, cashflow and net-worth data; see [backup limitations](#data-storage-and-backups). |
-| **Local API** | Read and update your data from scripts, other apps or AI agents (GitHub Copilot CLI, Claude Code and others) through a stable local address and token; changes appear in the app within seconds. Off by default, with a published [agent skill](.github/skills/using-fire-tools/SKILL.md) for onboarding and monthly logging. [Guide](docs/user/api-access.md). |
+| **Local API** | Read and update your data from scripts, other apps or AI agents (GitHub Copilot CLI, Claude Code and others) through a stable local address and token; changes appear in the app within seconds. Off by default, with a published [agent skill](.github/skills/using-fire-tools/SKILL.md) that can install and connect the app, onboard you, import your files and log a month. [Guide](docs/user/api-access.md). |
+| **CSV Import** | Bring in current and historical income, expenses, net worth, stock and pension data from plain CSV files through the local API. The app parses each file with fixed rules, validates every row, saves all or nothing and updates instead of duplicating on re-import. Scriptable, and usable by AI agents through the skill's `import` command. [Guide](docs/user/csv-import.md). |
 | **Spreadsheet Import** | Backfill years of net worth, cash flow, allocation targets and FIRE settings from an `.xlsx` workbook, detailed expenses from a yearly workbook with a sheet per month, and investment operations with average cost. Downloadable templates and AI agent prompts included. [Guide](docs/user/spreadsheet-import.md). |
 | **Languages** | English, Italian, French, German and Spanish, selected in Settings. Sidebar navigation labels remain English. |
 | **Build Info** | Version, commit hash and dependency versions in **Settings > About**. |
@@ -293,6 +294,13 @@ See [storage details](docs/database/README.md) and
   selected import data (descriptions, amounts and currencies) to your
   configured endpoint only with per-action consent; your expense history
   never leaves the device. Packaged desktop update checks contact GitHub by default.
+- **AI agents and your data:** putting financial data into Fire Tools does
+  not publish it; it stays in the local database. An AI agent you connect
+  through the [local API](docs/user/api-access.md) is separate software:
+  whatever it reads is sent to its model provider, which may retain it unless
+  Zero Data Retention applies to your account. Verifying that is your
+  responsibility. The [CSV import](docs/user/csv-import.md) lets an agent
+  load files without reading their rows.
 - **Encryption boundaries:** renderer AES storage uses a key shipped in the
   app, so it is not protection against JavaScript execution or a compromised
   local account. Optional [desktop passphrase encryption](docs/security/passphrase.md)
