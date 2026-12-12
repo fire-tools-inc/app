@@ -100,6 +100,12 @@ When on, the main process opens a third listener, the **device gateway**
 | --- | --- | --- | --- |
 | `lan` | `0.0.0.0:47821` | plain HTTP | `http://<private address>:47821` |
 | `tailscale` | `127.0.0.1:47821` | HTTPS, terminated by Tailscale | `tailscale serve --bg 47821`, run by the user |
+| `both` | `0.0.0.0:47821` | both of the above | every address above; before Tailscale Serve is set up, `http://<tailnet IPv4>:47821` (WireGuard-encrypted by Tailscale) |
+
+`both` is Tailscale on top of the local network. Addresses are listed tailnet
+first: the entered HTTPS address, else the Tailscale Serve mount, else this
+computer's tailnet IPv4 address from `tailscale status` (`Self.TailscaleIPs`),
+which reaches the listener directly because it is bound to every interface.
 
 The gateway, in order:
 

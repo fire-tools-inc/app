@@ -84,7 +84,8 @@ interface FireToolsBridge {
   };
 }
 
-export type MobileReach = 'lan' | 'tailscale';
+/** `both` offers the local network and Tailscale at the same time. */
+export type MobileReach = 'lan' | 'tailscale' | 'both';
 /** `full` devices can change data; `read` devices can only view it. */
 export type DeviceAccess = 'full' | 'read';
 
@@ -101,6 +102,8 @@ export interface TailscaleState {
   installed: boolean;
   running: boolean;
   dnsName: string | null;
+  /** This computer's tailnet IPv4 address while Tailscale is connected. */
+  ip: string | null;
   /** HTTPS address that Tailscale Serve forwards to Fire Tools, when configured. */
   serveUrl: string | null;
   /** True when that address is also published on the internet through Funnel. */

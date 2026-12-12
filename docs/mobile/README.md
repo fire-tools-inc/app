@@ -97,6 +97,10 @@ with a publicly trusted certificate, so no cleartext exception is needed. On
 plain Wi-Fi the origin is `http://<private address>:47821`; an Android app
 needs a network security config that allows cleartext for user-entered private
 addresses in that mode, and should say that the connection is not encrypted.
+The desktop can offer both at once (**Connection: Both**). Before Tailscale
+Serve is set up it then also offers `http://<tailnet IPv4>:47821`: plain HTTP
+inside the tunnel Tailscale encrypts, so the app should present it as a
+Tailscale connection, not as an unencrypted one.
 
 Error codes specific to this listener: `pairing_invalid`, `pairing_locked`,
 `device_limit_reached`, `rate_limited`, `read_only_device`, `desktop_only`,

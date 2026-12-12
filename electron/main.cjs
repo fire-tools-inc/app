@@ -455,7 +455,7 @@ async function closeDeviceListener() {
 
 async function mobileAccessState(prefs, { detect = true } = {}) {
   const listening = deviceListener.port !== null;
-  const tailscale = prefs.enabled && prefs.reach === 'tailscale' && detect
+  const tailscale = prefs.enabled && mobileAccess.usesTailscale(prefs.reach) && detect
     ? await mobileAccess.readTailscale({ port: prefs.port })
     : null;
   if (tailscale && tailscale.error) logWarn('[fire-tools] Tailscale could not be read:', tailscale.error);
@@ -526,7 +526,7 @@ ipcMain.handle('fire-tools:mobile-access-get', () => serializeMobileAccess(() =>
 ipcMain.handle('fire-tools:mobile-access-set', (_event, opts) => serializeMobileAccess(async () => {
   if (!opts || typeof opts !== 'object') return { ok: false, error: 'Expected { enabled?, reach?, port?, publicUrl? }.' };
   if (opts.enabled !== undefined && typeof opts.enabled !== 'boolean') return { ok: false, error: 'enabled must be a boolean.' };
-  if (opts.reach !== undefined && !mobileAccess.isReach(opts.reach)) return { ok: false, error: 'reach must be "lan" or "tailscale".' };
+  if (opts.reach !== undefined && !mobileAccess.isReach(opts.reach)) return { ok: false, error: 'reach must be "lan", "tailscale" or "both".' };
   if (opts.port !== undefined && !mobileAccess.isValidPort(opts.port)) {
     return { ok: false, error: 'Port must be a whole number between 1024 and 65535.' };
   }

@@ -1,6 +1,6 @@
 // Mobile devices: an opt-in listener that lets paired phones and tablets use
-// this computer's Fire Tools data over the local network or through Tailscale
-// Serve. Off by default. This module owns the saved preference, the addresses
+// this computer's Fire Tools data over the local network, through Tailscale,
+// or both. Off by default. This module owns the saved preference, the addresses
 // shown to the user and the read-only Tailscale detection; the paired devices
 // themselves live in the backend's device registry.
 
@@ -12,7 +12,7 @@ const { execFile } = require('node:child_process');
 const PREFS_FILE = 'mobile-access.json';
 const DEVICES_FILE = 'paired-devices.json';
 const DEFAULT_PORT = 47821;
-const REACHES = ['lan', 'tailscale'];
+const REACHES = ['lan', 'tailscale', 'both'];
 // HTTPS ports to suggest for Tailscale Serve, in order of preference.
 const SERVE_HTTPS_PORTS = [443, 8443, 10000];
 const TAILSCALE_TIMEOUT_MS = 4000;
@@ -31,6 +31,16 @@ function isValidPort(port) {
 
 function isReach(value) {
   return REACHES.includes(value);
+}
+
+/** True when devices on the same Wi-Fi or wired network may connect. */
+function usesLan(reach) {
+  return reach !== 'tailscale';
+}
+
+/** True when devices on the tailnet may connect. */
+function usesTailscale(reach) {
+  return reach === 'tailscale' || reach === 'both';
 }
 
 function errorMessage(err) {
@@ -108,9 +118,21 @@ function lanOrigins(port, interfaces = os.networkInterfaces()) {
   return [...new Set(addresses)].map((address) => `http://${address}:${port}`);
 }
 
-/** Interface the listener binds: loopback when Tailscale Serve fronts it, every interface for the local network. */
+/** Interface the listener binds: loopback when only Tailscale Serve fronts it, every interface once the local network is included. */
 function listenHost(reach) {
-  return reach === 'tailscale' ? '127.0.0.1' : '0.0.0.0';
+  return usesLan(reach) ? '0.0.0.0' : '127.0.0.1';
+}
+
+/** This computer's tailnet IPv4 address (100.64.0.0/10) from `tailscale status`, or null. */
+function tailnetIpv4(status) {
+  const ips = status && status.Self && Array.isArray(status.Self.TailscaleIPs) ? status.Self.TailscaleIPs : [];
+  const found = ips.find((ip) => {
+    if (typeof ip !== 'string') return false;
+    const parts = ip.split('.');
+    if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)) return false;
+    return Number(parts[0]) === 100 && Number(parts[1]) >= 64 && Number(parts[1]) <= 127;
+  });
+  return found || null;
 }
 
 function tailscaleCandidates(platform = process.platform, env = process.env) {
@@ -207,7 +229,7 @@ function serveCommands(port, httpsPort) {
  */
 async function readTailscale({ port, find = findTailscale, run = runJson } = {}) {
   const base = {
-    installed: false, running: false, dnsName: null, serveUrl: null, funnel: false,
+    installed: false, running: false, dnsName: null, ip: null, serveUrl: null, funnel: false,
     commands: serveCommands(port, 443), error: null,
   };
   const cli = find();
@@ -218,6 +240,7 @@ async function readTailscale({ port, find = findTailscale, run = runJson } = {})
     result.running = status && status.BackendState === 'Running';
     const dnsName = status && status.Self && typeof status.Self.DNSName === 'string' ? status.Self.DNSName.replace(/\.$/, '') : '';
     result.dnsName = dnsName || null;
+    result.ip = result.running ? tailnetIpv4(status) : null;
   } catch (err) {
     return { ...result, error: errorMessage(err) };
   }
@@ -233,13 +256,20 @@ async function readTailscale({ port, find = findTailscale, run = runJson } = {})
   return result;
 }
 
-/** Origins a phone can open, most useful first. */
+/**
+ * Origins a phone can open, most useful first: the encrypted tailnet address,
+ * then the local network. Without Tailscale Serve, a listener that is also
+ * open to the local network is reachable at this computer's tailnet address.
+ */
 function phoneOrigins({ reach, port, publicUrl, tailscale, interfaces }) {
-  if (reach === 'tailscale') {
-    const origin = publicUrl || (tailscale && tailscale.serveUrl) || null;
-    return origin ? [origin] : [];
+  const origins = [];
+  if (usesTailscale(reach)) {
+    const direct = usesLan(reach) && tailscale && tailscale.running && tailscale.ip ? `http://${tailscale.ip}:${port}` : null;
+    const origin = publicUrl || (tailscale && tailscale.serveUrl) || direct;
+    if (origin) origins.push(origin);
   }
-  return lanOrigins(port, interfaces);
+  if (usesLan(reach)) origins.push(...lanOrigins(port, interfaces));
+  return origins;
 }
 
 /** Link that opens the phone app and pairs it; the code is single use and short lived. */
@@ -265,5 +295,7 @@ module.exports = {
   readTailscale,
   serveCommands,
   tailscaleCandidates,
+  usesLan,
+  usesTailscale,
   writePrefs,
 };
