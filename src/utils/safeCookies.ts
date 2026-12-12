@@ -15,14 +15,20 @@
  * authoritative and uses `localStorage` only as a fallback layer.
  */
 import Cookies from 'js-cookie';
+import { isDeviceClient } from './deviceClient';
 import { logger } from './logger';
 
 export type CookieAttributes = Cookies.CookieAttributes;
 
+/**
+ * True where `localStorage` is authoritative: Electron, and a device client
+ * served by a desktop app (cookies would travel to the desktop with every
+ * request, and `Secure` cookies are refused on a plain-HTTP local network).
+ */
 const isElectron = (): boolean => {
   if (typeof window === 'undefined') return false;
   const w = window as unknown as { fireTools?: unknown };
-  if (w.fireTools) return true;
+  if (w.fireTools || isDeviceClient()) return true;
   try {
     return window.location.protocol === 'file:';
   } catch {

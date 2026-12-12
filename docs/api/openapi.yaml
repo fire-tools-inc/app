@@ -38,7 +38,9 @@ info:
       desktop app's per-launch token, plus the client token while
       Settings > API access is on), every route except `GET /health` needs
       `Authorization: Bearer <token>`; otherwise it answers
-      `401 unauthorized`.
+      `401 unauthorized`. Phones and tablets use a device token from
+      `POST /device-pairings/claim` on the desktop's device listener (see the
+      Devices tag).
     * Body limits: 2 MB JSON (`413 payload_too_large`); `/state/{domain}`
       accepts up to 50 MB.
   license:
@@ -86,6 +88,17 @@ tags:
       Whole-domain documents the app reads and writes: settings, calculator,
       assetAllocation, expenseTracker and netWorth. Revisions change on every
       write, including writes through the granular routes.
+  - name: Devices
+    description: >-
+      Paired phones and tablets. These routes exist only on the desktop app's
+      device listener (Settings > Mobile devices, off by default), which serves
+      this API to devices that hold a device token. On that listener every
+      route except `GET /health` and `POST /device-pairings/claim` needs the
+      device token, `/admin/*` and `/receipt-pairings` answer
+      `403 desktop_only`, a view-only device gets `403 read_only_device` for
+      every request that is not a GET, and requests from an address outside
+      loopback, private, link-local and CGNAT ranges get
+      `403 network_not_allowed`.
   - name: Imports
     description: >-
       Deterministic CSV import of current and historical income, expenses, net
@@ -1877,6 +1890,123 @@ paths:
         '204': { description: Pairing stopped; stored receipts are retained }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  # ---------------------------------------------------------------------------
+  # Devices: desktop device listener only
+  # ---------------------------------------------------------------------------
+  /device-pairings/claim:
+    post:
+      tags: [Devices]
+      summary: Exchange a one-time pairing code for a device token
+      description: |
+        Device listener only. The desktop shows the code under
+        Settings > Mobile devices. A code is 8 characters from
+        `ABCDEFGHJKMNPQRSTVWXYZ23456789`, valid for 10 minutes and for one
+        device; case, spaces and dashes are ignored. Five wrong codes cancel
+        the pairing. The token is returned once and only its SHA-256 hash is
+        stored on the desktop. Limited to 10 requests a minute per address.
+      operationId: claimDevicePairing
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 64, example: ABCD-2345 }
+                deviceName: { type: string, maxLength: 200, description: "Shown in the desktop's list of paired devices, trimmed to its first characters." }
+      responses:
+        '201':
+          description: Device paired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DevicePairing' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: >-
+            `pairing_invalid`: no pairing is open, or the code is wrong or
+            expired. `pairing_locked`: too many wrong codes cancelled the
+            pairing; show a new code on the desktop.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/NetworkNotAllowed' }
+        '409':
+          description: '`device_limit_reached`: 20 devices are already paired.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /device:
+    get:
+      tags: [Devices]
+      summary: The device this token belongs to
+      description: Device listener only.
+      operationId: getDevice
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [device, appVersion]
+                properties:
+                  device: { $ref: '#/components/schemas/Device' }
+                  appVersion: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Devices]
+      summary: Unpair this device
+      description: >-
+        Device listener only. Revokes the token used for the request. Allowed
+        for view-only devices too.
+      operationId: unpairDevice
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Device removed; its token no longer works }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /device/backups:
+    post:
+      tags: [Devices]
+      summary: Back up the desktop database before a device replaces its data
+      description: >-
+        Device listener only, full-access devices. The Fire Tools client calls
+        this before `PUT /state/{domain}` replaces desktop data with the
+        device's copy, and does not write when the backup fails.
+      operationId: createDeviceBackup
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Backup written on the desktop
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean, enum: [true] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`read_only_device`: the device is paired as view only.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500':
+          description: '`backup_failed`: the desktop could not write the backup.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '501':
+          description: '`backup_unavailable`: this listener cannot create backups.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /pdf-imports:
     get:
       tags: [PdfImport]
@@ -2219,6 +2349,18 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    NetworkNotAllowed:
+      description: >-
+        `network_not_allowed`: the device listener only answers loopback,
+        private, link-local and CGNAT (Tailscale) addresses.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: '`rate_limited`: too many requests from this address; retry after a minute.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     PayloadTooLarge:
       description: The request body exceeds the route's limit (`payload_too_large`).
       content:
@@ -2240,6 +2382,26 @@ components:
           schema: { $ref: '#/components/schemas/ChangesetError' }
 
   schemas:
+    # -- Devices -------------------------------------------------------------
+    Device:
+      type: object
+      required: [id, name, access]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        access:
+          type: string
+          enum: [full, read]
+          description: '`read` devices can only send GET requests.'
+    DevicePairing:
+      type: object
+      required: [token, device]
+      properties:
+        token:
+          type: string
+          description: 'Device token to send as a bearer token. Returned once; store it securely.'
+        device: { $ref: '#/components/schemas/Device' }
+
     # -- Shared --------------------------------------------------------------
     Error:
       type: object

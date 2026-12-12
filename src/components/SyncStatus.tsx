@@ -10,6 +10,7 @@ import {
   type RejectedChange,
   type SyncDomain,
 } from '../utils/backendSync';
+import { isDeviceClient } from '../utils/deviceClient';
 import { logger } from '../utils/logger';
 import { MaterialIcon } from './MaterialIcon';
 import './SyncStatus.css';
@@ -38,12 +39,14 @@ function runAction(action: () => Promise<void>, event: string): void {
 function ConflictChoices({ status }: { status: BackendSyncStatus }) {
   const { t } = useTranslation();
   const names = useDomainNames();
+  // On a paired phone "the database" is the desktop computer's copy.
+  const copy = isDeviceClient() ? 'sync.deviceConflict' : 'sync.conflict';
   return (
     <div className="callout callout--warning sync-callout">
       <MaterialIcon name="sync_problem" />
       <div className="sync-callout__body">
-        <p className="sync-callout__title">{t('sync.conflict.title')}</p>
-        <p>{t('sync.conflict.message', { domains: names(status.conflicts) })}</p>
+        <p className="sync-callout__title">{t(`${copy}.title`)}</p>
+        <p>{t(`${copy}.message`, { domains: names(status.conflicts) })}</p>
         <div className="sync-callout__actions">
           <button
             type="button"
@@ -51,7 +54,7 @@ function ConflictChoices({ status }: { status: BackendSyncStatus }) {
             disabled={status.resolving}
             onClick={() => runAction(() => resolveSyncConflicts('database'), 'conflict-database-failed')}
           >
-            {t('sync.conflict.useDatabase')}
+            {t(`${copy}.useDatabase`)}
           </button>
           <button
             type="button"
@@ -59,10 +62,10 @@ function ConflictChoices({ status }: { status: BackendSyncStatus }) {
             disabled={status.resolving}
             onClick={() => runAction(() => resolveSyncConflicts('device'), 'conflict-device-failed')}
           >
-            {t('sync.conflict.useDevice')}
+            {t(`${copy}.useDevice`)}
           </button>
         </div>
-        {status.resolving && <p className="sync-callout__note">{t('sync.conflict.working')}</p>}
+        {status.resolving && <p className="sync-callout__note">{t(`${copy}.working`)}</p>}
       </div>
     </div>
   );

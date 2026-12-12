@@ -5,13 +5,23 @@
  * `process.env`, does NOT install signal handlers, and does NOT call
  * `process.exit`. The caller (Electron main) is responsible for lifecycle.
  */
-import type { Server } from 'node:http';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { initDb } from './db.js';
 import { buildApp } from './app.js';
 import type { ServerEnv } from './env.js';
 import { rekeyDatabase, type RekeyAction, type RekeyResult } from './rekey.js';
 import { logger, setLogSink, type LogSink } from './logger.js';
+import { buildDeviceGateway, type DeviceGatewayOptions } from './deviceGateway.js';
+
+export { createDeviceRegistry, isDeviceAccess } from './deviceRegistry.js';
+export type { DeviceAccess, DeviceRegistry, DeviceSummary, PairingOffer } from './deviceRegistry.js';
+
+export interface DeviceListenerOptions extends Omit<DeviceGatewayOptions, 'api'> {
+  port: number;
+  /** `127.0.0.1` when a local proxy such as Tailscale Serve fronts the listener, `0.0.0.0` for the local network. */
+  host: string;
+}
 
 export interface EmbedOptions {
   /** Absolute path to the SQLite file (e.g. `${userData}/firetools.db`). */
@@ -71,6 +81,14 @@ export interface EmbeddedServer {
   openPublicListener: (port: number) => Promise<{ port: number; url: string }>;
   /** Stops the fixed-port listener, if any. Idempotent. */
   closePublicListener: () => Promise<void>;
+  /**
+   * Serves paired devices (API behind per-device tokens plus the web client)
+   * on its own port. Replaces a previous device listener; rejects with the
+   * listen error and leaves no listener.
+   */
+  openDeviceListener: (options: DeviceListenerOptions) => Promise<{ port: number; host: string }>;
+  /** Stops the device listener, if any. Idempotent. */
+  closeDeviceListener: () => Promise<void>;
   /** Close the HTTP listeners and the SQLite handle. Idempotent. */
   close: () => Promise<void>;
 }
@@ -79,6 +97,19 @@ const closeServer = (server: Server): Promise<void> => new Promise((resolve) => 
   server.close(() => resolve());
   server.closeAllConnections();
 });
+
+const isValidListenerPort = (port: number): boolean => Number.isInteger(port) && port >= 1024 && port <= 65535;
+
+const listen = (handler: Parameters<typeof createHttpServer>[1], port: number, host: string): Promise<Server> =>
+  new Promise((resolve, reject) => {
+    const server = createHttpServer(handler);
+    server.once('listening', () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+    server.once('error', reject);
+    server.listen(port, host);
+  });
 
 export const startEmbeddedServer = async (
   opts: EmbedOptions,
@@ -139,23 +170,34 @@ export const startEmbeddedServer = async (
     if (current) await closeServer(current.server);
   };
   const openPublicListener = async (requestedPort: number) => {
-    if (!Number.isInteger(requestedPort) || requestedPort < 1024 || requestedPort > 65535) {
+    if (!isValidListenerPort(requestedPort)) {
       throw new RangeError(`Port must be an integer between 1024 and 65535 (got ${requestedPort}).`);
     }
     if (publicListener?.port === requestedPort) {
       return { port: requestedPort, url: `http://${host}:${requestedPort}` };
     }
     await closePublicListener();
-    const extra: Server = await new Promise((resolve, reject) => {
-      const s = app.listen(requestedPort, host);
-      s.once('listening', () => {
-        s.off('error', reject);
-        resolve(s);
-      });
-      s.once('error', reject);
-    });
+    const extra = await listen(app, requestedPort, host);
     publicListener = { server: extra, port: requestedPort };
     return { port: requestedPort, url: `http://${host}:${requestedPort}` };
+  };
+
+  let deviceListener: Server | null = null;
+  const closeDeviceListener = async () => {
+    const current = deviceListener;
+    deviceListener = null;
+    if (current) await closeServer(current);
+  };
+  const openDeviceListener = async ({ port: devicePort, host: deviceHost, ...gateway }: DeviceListenerOptions) => {
+    if (!isValidListenerPort(devicePort)) {
+      throw new RangeError(`Port must be an integer between 1024 and 65535 (got ${devicePort}).`);
+    }
+    await closeDeviceListener();
+    const listener = await listen(buildDeviceGateway({ ...gateway, api: app }), devicePort, deviceHost);
+    // A phone that stops mid-request must not hold a connection open.
+    listener.requestTimeout = 60_000;
+    deviceListener = listener;
+    return { port: devicePort, host: deviceHost };
   };
 
   let closed = false;
@@ -166,6 +208,7 @@ export const startEmbeddedServer = async (
       await app.closeReceiptUploads();
     } finally {
       await closePublicListener();
+      await closeDeviceListener();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
       });
@@ -203,6 +246,8 @@ export const startEmbeddedServer = async (
     rekey,
     openPublicListener,
     closePublicListener,
+    openDeviceListener,
+    closeDeviceListener,
     close,
   };
 };

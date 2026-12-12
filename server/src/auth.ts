@@ -25,6 +25,16 @@ export const bearerToken = (header: string): string | undefined => {
   return value.slice(separator).trim() || undefined;
 };
 
+const authenticatedRequests = new WeakSet<object>();
+
+/**
+ * Marks a request as already authenticated by another layer (the device
+ * gateway checks per-device tokens) so `requireBearerToken` lets it through.
+ */
+export const markAuthenticated = (req: Request): void => {
+  authenticatedRequests.add(req);
+};
+
 const isPublicRequest = (req: Request): boolean =>
   req.method === 'OPTIONS' || ((req.method === 'GET' || req.method === 'HEAD') && req.path === '/health');
 
@@ -36,7 +46,7 @@ const isPublicRequest = (req: Request): boolean =>
  */
 export const requireBearerToken = (token: string, secondaryToken?: () => string | null) =>
   (req: Request, res: Response, next: NextFunction): void => {
-    if (isPublicRequest(req)) {
+    if (isPublicRequest(req) || authenticatedRequests.has(req)) {
       next();
       return;
     }

@@ -11,8 +11,11 @@ Tracking issue: [#134](https://github.com/fire-tools-inc/app/issues/134).
   manifests, screenshot pipelines) is mobile-specific.
 - Release cadence is different: store review cycles vs. web hotfixes.
 
-The plan is to publish a sibling repo, **`fire-tools-mobile`**, that
-consumes the same OpenAPI contract this repo defines.
+The sibling repo is
+[`fire-tools-mobile`](https://github.com/fire-tools-inc/fire-tools-mobile). It
+consumes the same OpenAPI contract this repo defines. Its first version is an
+Android app that [pairs with the desktop app](#pairing-with-the-desktop-app-no-server);
+the rest of this page is the plan it grows towards.
 
 ## Stack
 
@@ -27,8 +30,12 @@ consumes the same OpenAPI contract this repo defines.
   (Keychain on iOS, EncryptedSharedPreferences on Android).
 - **`fl_chart`** for the calculator/Monte-Carlo visualisations
   (matching what the React app does with Recharts).
-- **`riverpod`** or **`bloc`** for state management — to be chosen by
-  the mobile repo on first commit, not pre-decided here.
+- **`riverpod`** for state management, chosen by the mobile repo.
+
+Where the first version of the mobile repo differs from this plan: its API
+client is written by hand on `dio` (generating it from `openapi.yaml` is a
+next step), it has no charts yet, and its copy of the data is a JSON file in
+app-private storage instead of SQLite.
 
 ## How it talks to the backend
 
@@ -47,6 +54,53 @@ The API contract in
 [`docs/api/openapi.yaml`](../api/openapi.yaml) is the source of truth.
 Any breaking change must bump the OpenAPI version *here* before the
 mobile repo regenerates its client.
+
+## Pairing with the desktop app (no server)
+
+Tracking issue: [#300](https://github.com/fire-tools-inc/app/issues/300).
+
+The desktop app can serve its data to devices on the same network or tailnet
+(**Settings > Mobile devices**, off by default). Today the device opens the web
+client the desktop serves at `/app/`; see the
+[user guide](../user/mobile-devices.md) and the
+[engineering notes](../engineering/local-api.md#mobile-devices-desktop). A
+native `fire-tools-mobile` app uses the same listener and the same API, so it
+needs no backend of its own:
+
+1. **Find the desktop.** Scan the QR code from Settings. It encodes
+   `<origin>/app/?pair=<CODE>`: the origin is the API host (`<origin>/api/v1`)
+   and `pair` is the one-time code. Register the link as an Android App Link
+   or iOS Universal Link only for origins the user already paired with;
+   otherwise read it with an in-app scanner. Also offer typing the address and
+   code.
+2. **Pair.** `POST /api/v1/device-pairings/claim` with
+   `{ "code": "<CODE>", "deviceName": "<name>" }` returns
+   `{ "token": "...", "device": { "id", "name", "access" } }` once. Store the
+   token with `flutter_secure_storage`, never in plain preferences.
+3. **Call the API** with `Authorization: Bearer <token>`: `GET /sync/status`,
+   `GET|PATCH|PUT /state/{domain}` and the granular routes, exactly as in
+   `openapi.yaml`.
+4. **Respect the access level.** `access: "read"` devices get
+   `403 read_only_device` for anything but GET: hide or disable editing.
+5. **Pick a hierarchy at first sync.** When the device already has data that
+   differs from the desktop's, ask the user which copy to keep. Desktop first:
+   replace local data from `GET /state/{domain}`. Mobile first: call
+   `POST /device/backups`, and only when it answers `201` send
+   `PUT /state/{domain}`. Two-way merging of different histories is out of
+   scope: there is no server to arbitrate.
+6. **Handle removal.** `401 unauthorized` means the desktop removed the
+   device: drop the token, offer to erase local data and pair again.
+   `DELETE /device` unpairs from the device side.
+
+Transport: over Tailscale Serve the origin is `https://<name>.<tailnet>.ts.net`
+with a publicly trusted certificate, so no cleartext exception is needed. On
+plain Wi-Fi the origin is `http://<private address>:47821`; an Android app
+needs a network security config that allows cleartext for user-entered private
+addresses in that mode, and should say that the connection is not encrypted.
+
+Error codes specific to this listener: `pairing_invalid`, `pairing_locked`,
+`device_limit_reached`, `rate_limited`, `read_only_device`, `desktop_only`,
+`network_not_allowed`, `backup_failed`, `backup_unavailable`.
 
 ## Why Flutter instead of a webview wrapper
 
@@ -76,9 +130,8 @@ The mobile repo will:
   `sqflite` migrations — not import the SQL file directly, because
   the mobile schema is intentionally narrower.
 
-## Not in scope for this PR
+## Not in this repo
 
-- Creating `fire-tools-mobile` (separate repo, separate PR).
-- Pinning concrete Flutter / dio / fl_chart versions — locked when the
-  mobile repo's first commit lands.
+- The mobile app's code, dependency versions and CI: they live in
+  `fire-tools-mobile`.
 - App-store metadata, signing certs, fastlane pipelines.

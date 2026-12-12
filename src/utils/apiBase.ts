@@ -5,11 +5,14 @@
  *  1. User picked "custom" in Settings → use `customUrl` (+ /api/v1).
  *  2. Otherwise (default) → ask the Electron main process for the
  *     embedded backend URL via the `fireTools` bridge.
+ *  0. A device client (page served by a desktop app to a paired phone) →
+ *     that desktop's origin with the device token.
  *  3. If neither is available (pure-web build, no Electron, no override)
  *     → `null`. Callers should treat this as "backend features disabled".
  */
 
 import { loadSettings } from './cookieSettings';
+import { deviceApiBase, isDeviceClient, loadDevicePairing } from './deviceClient';
 import { logger } from './logger';
 
 export interface EmbeddedBackendInfo {
@@ -70,6 +73,64 @@ interface FireToolsBridge {
     regenerateToken: () => Promise<ApiAccessState>;
     copyToken: () => Promise<{ ok: boolean; error?: string }>;
   };
+  mobileAccess?: {
+    get: () => Promise<MobileAccessState>;
+    set: (opts: { enabled?: boolean; reach?: MobileReach; port?: number; publicUrl?: string | null }) => Promise<MobileAccessState>;
+    pair: (opts: { access: DeviceAccess }) => Promise<MobileAccessState>;
+    cancelPairing: () => Promise<MobileAccessState>;
+    revoke: (opts: { id: string }) => Promise<MobileAccessState>;
+    /** Fires when a device paired or removed itself. */
+    onChanged: (callback: () => void) => () => void;
+  };
+}
+
+export type MobileReach = 'lan' | 'tailscale';
+/** `full` devices can change data; `read` devices can only view it. */
+export type DeviceAccess = 'full' | 'read';
+
+export interface PairedDevice {
+  id: string;
+  name: string;
+  access: DeviceAccess;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+/** Read-only view of Tailscale on this computer. */
+export interface TailscaleState {
+  installed: boolean;
+  running: boolean;
+  dnsName: string | null;
+  /** HTTPS address that Tailscale Serve forwards to Fire Tools, when configured. */
+  serveUrl: string | null;
+  /** True when that address is also published on the internet through Funnel. */
+  funnel: boolean;
+  commands: { start: string | null; stop: string | null };
+  error: string | null;
+}
+
+/** Desktop access for paired phones and tablets, as reported by the main process. */
+export interface MobileAccessState {
+  ok: boolean;
+  enabled?: boolean;
+  /** False when the embedded backend is not running (e.g. a custom backend is used). */
+  available?: boolean;
+  reach?: MobileReach;
+  port?: number;
+  defaultPort?: number;
+  listening?: boolean;
+  /** `in_use` when another program holds the port, otherwise the listen error. */
+  portError?: string | null;
+  /** HTTPS address entered by the user for Tailscale or another proxy. */
+  publicUrl?: string | null;
+  /** Addresses a phone can open, e.g. `http://192.168.1.20:47821`. */
+  addresses?: string[];
+  tailscale?: TailscaleState | null;
+  devices?: PairedDevice[];
+  pairing?: { access: DeviceAccess; expiresAt: string } | null;
+  /** Only in the answer to `pair`: the one-time code and a link per address. */
+  offer?: { code: string; links: string[] };
+  error?: string;
 }
 
 /** Desktop API access for other local apps, scripts and agents, as reported by the main process. */
@@ -202,7 +263,8 @@ export interface ResolvedBackend {
   baseUrl: string;
   /** Bearer token to send with requests, or null when the backend has none. */
   token: string | null;
-  mode: 'embedded' | 'custom';
+  /** `device`: this page is served by a desktop app to a paired phone or tablet. */
+  mode: 'embedded' | 'custom' | 'device';
 }
 
 /**
@@ -211,6 +273,11 @@ export interface ResolvedBackend {
  * custom URL configured).
  */
 export const getApiBackend = async (): Promise<ResolvedBackend | null> => {
+  // A device client always talks to the desktop that served it, with its own token.
+  if (isDeviceClient()) {
+    const pairing = loadDevicePairing();
+    return pairing ? { baseUrl: deviceApiBase(), token: pairing.token, mode: 'device' } : null;
+  }
   const { backend } = loadSettings();
 
   // In custom mode honor the user's intent: never silently fall back to

@@ -7,6 +7,7 @@
 
 import { loadSettings, subscribeToSettingsChanges } from '../cookieSettings';
 import { IS_DEMO_MODE } from '../demoMode';
+import { isDeviceClient, loadDevicePairing } from '../deviceClient';
 import { BackendSyncEngine, type RemoteChangeEvent } from './engine';
 import { SYNC_STATE_KEY } from './syncStore';
 import type { BackendSyncStatus, SyncDomain } from './types';
@@ -31,12 +32,13 @@ function hasPersistedSyncState(): boolean {
 }
 
 /**
- * True when a backend is configured (desktop bridge in embedded mode, or a
- * custom URL). Synchronous so the shell can decide whether to show the
+ * True when a backend is configured (desktop bridge in embedded mode, a
+ * custom URL, or a paired device client). Synchronous so the shell can decide whether to show the
  * loading state on its first render.
  */
 export function isBackendStorageCandidate(): boolean {
   if (IS_DEMO_MODE) return false;
+  if (isDeviceClient()) return loadDevicePairing() !== null;
   const { backend } = loadSettings();
   if (backend.mode === 'custom') return Boolean(backend.customUrl);
   return typeof window !== 'undefined' && typeof window.fireTools?.getEmbeddedBackend === 'function';
