@@ -58,7 +58,7 @@ test.beforeAll(async () => {
     authenticate: registry.authenticate,
     claimPairing: registry.claim,
     revokeDevice: registry.revoke,
-    createBackup: async () => { backups += 1; },
+    createBackup: async () => { backups += 1; return { ok: true }; },
     clientDir: fileURLToPath(new URL('../../dist-electron/', import.meta.url)),
     appVersion: '0.0.0-synthetic',
   });

@@ -11,8 +11,11 @@ Tracking issue: [#134](https://github.com/fire-tools-inc/app/issues/134).
   manifests, screenshot pipelines) is mobile-specific.
 - Release cadence is different: store review cycles vs. web hotfixes.
 
-The plan is to publish a sibling repo, **`fire-tools-mobile`**, that
-consumes the same OpenAPI contract this repo defines.
+The sibling repo is
+[`fire-tools-mobile`](https://github.com/fire-tools-inc/fire-tools-mobile). It
+consumes the same OpenAPI contract this repo defines. Its first version is an
+Android app that [pairs with the desktop app](#pairing-with-the-desktop-app-no-server);
+the rest of this page is the plan it grows towards.
 
 ## Stack
 
@@ -27,8 +30,12 @@ consumes the same OpenAPI contract this repo defines.
   (Keychain on iOS, EncryptedSharedPreferences on Android).
 - **`fl_chart`** for the calculator/Monte-Carlo visualisations
   (matching what the React app does with Recharts).
-- **`riverpod`** or **`bloc`** for state management — to be chosen by
-  the mobile repo on first commit, not pre-decided here.
+- **`riverpod`** for state management, chosen by the mobile repo.
+
+Where the first version of the mobile repo differs from this plan: its API
+client is written by hand on `dio` (generating it from `openapi.yaml` is a
+next step), it has no charts yet, and its copy of the data is a JSON file in
+app-private storage instead of SQLite.
 
 ## How it talks to the backend
 
@@ -123,9 +130,8 @@ The mobile repo will:
   `sqflite` migrations — not import the SQL file directly, because
   the mobile schema is intentionally narrower.
 
-## Not in scope for this PR
+## Not in this repo
 
-- Creating `fire-tools-mobile` (separate repo, separate PR).
-- Pinning concrete Flutter / dio / fl_chart versions — locked when the
-  mobile repo's first commit lands.
+- The mobile app's code, dependency versions and CI: they live in
+  `fire-tools-mobile`.
 - App-store metadata, signing certs, fastlane pipelines.
