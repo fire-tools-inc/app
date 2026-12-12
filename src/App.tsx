@@ -1,6 +1,7 @@
 import { BrowserRouter, HashRouter, Routes, Route, useNavigate } from 'react-router';
-// Use HashRouter under file:// (Electron) so deep links work without a server.
-const Router = typeof window !== 'undefined' && window.location.protocol === 'file:' ? HashRouter : BrowserRouter;
+// Use HashRouter under file:// (Electron) and in a device client (served from
+// a fixed /app/ path by a desktop app) so deep links work without server routes.
+const Router = typeof window !== 'undefined' && (window.location.protocol === 'file:' || isDeviceClient()) ? HashRouter : BrowserRouter;
 import { createContext, lazy, startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HomePage } from './components/HomePage';
@@ -18,6 +19,7 @@ import { syncPreferencesFromBackend } from './utils/uiPreferencesSync';
 import { loadSidebarCollapsed, saveSidebarCollapsed } from './utils/navigationPreferences';
 import { logger } from './utils/logger';
 import { initBackendStorage, isBackendStorageCandidate } from './utils/backendSync';
+import { isDeviceClient } from './utils/deviceClient';
 import { useDataEpoch } from './hooks/useBackendSync';
 import { SyncBanner } from './components/SyncStatus';
 import { isSupportedLanguage, setLanguage } from './i18n';
@@ -123,7 +125,7 @@ function App() {
   const isElectron =
     typeof window !== 'undefined' &&
     (window.location.protocol === 'file:' || Boolean(window.fireTools));
-  const basename = isElectron
+  const basename = isElectron || isDeviceClient()
     ? '/'
     : import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
   const { t, i18n } = useTranslation();

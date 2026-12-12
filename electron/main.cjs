@@ -10,6 +10,7 @@ const backup = require('./backup.cjs');
 const updater = require('./updater.cjs');
 const logFile = require('./logFile.cjs');
 const apiAccess = require('./apiAccess.cjs');
+const mobileAccess = require('./mobileAccess.cjs');
 const crypto = require('node:crypto');
 
 const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL);
@@ -66,6 +67,9 @@ const embeddedApiToken = crypto.randomBytes(32).toString('base64url');
 // is on. It survives restarts until regenerated, and is revoked (null) as soon
 // as access is turned off.
 let clientApiToken = null;
+// Phones and tablets paired under Settings > Mobile devices. Created with the
+// embedded backend; null while a custom backend is used.
+let deviceRegistry = null;
 
 // Path where we persist the safeStorage-encrypted passphrase blob. Kept in
 // the same userData dir as the DB so a single backup captures both.
@@ -201,6 +205,7 @@ async function startEmbedded() {
     logInfo(
       `[fire-tools] embedded backend started at ${embeddedServer.url} (db: ${embeddedServer.dbPath}, encrypted: ${embeddedServer.encrypted})`
     );
+    deviceRegistry = embedModule.createDeviceRegistry({ file: mobileAccess.devicesPath(app.getPath('userData')) });
   } catch (err) {
     embeddedServerError = err && err.message ? err.message : String(err);
     logError('[fire-tools] failed to start embedded backend:', err);
@@ -415,6 +420,170 @@ ipcMain.handle('fire-tools:api-access-copy-token', () => {
   clipboard.writeText(clientApiToken);
   return { ok: true };
 });
+
+let mobileAccessQueue = Promise.resolve();
+let deviceListener = { port: null, host: null, error: null };
+
+// Mobile access changes touch the listener and files; run them in order.
+function serializeMobileAccess(task) {
+  const run = mobileAccessQueue.then(task, task);
+  mobileAccessQueue = run.catch(() => {});
+  return run;
+}
+
+async function createDatabaseBackup() {
+  const result = await backup.createBackup({
+    userDataDir: app.getPath('userData'),
+    version: app.getVersion(),
+  });
+  const prefs = await updater.getPrefs();
+  await backup.rotateBackups({
+    userDataDir: app.getPath('userData'),
+    keep: prefs && typeof prefs.keepBackups === 'number' ? prefs.keepBackups : 3,
+  });
+  return result;
+}
+
+function notifyMobileAccessChanged() {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fire-tools:mobile-access-changed');
+}
+
+async function closeDeviceListener() {
+  deviceListener = { port: null, host: null, error: null };
+  if (embeddedServer) await embeddedServer.closeDeviceListener();
+}
+
+async function mobileAccessState(prefs, { detect = true } = {}) {
+  const listening = deviceListener.port !== null;
+  const tailscale = prefs.enabled && prefs.reach === 'tailscale' && detect
+    ? await mobileAccess.readTailscale({ port: prefs.port })
+    : null;
+  if (tailscale && tailscale.error) logWarn('[fire-tools] Tailscale could not be read:', tailscale.error);
+  return {
+    ok: true,
+    enabled: prefs.enabled,
+    available: Boolean(embeddedServer && deviceRegistry),
+    reach: prefs.reach,
+    port: prefs.port,
+    defaultPort: mobileAccess.DEFAULT_PORT,
+    listening,
+    portError: deviceListener.error,
+    publicUrl: prefs.publicUrl,
+    addresses: listening ? mobileAccess.phoneOrigins({ reach: prefs.reach, port: prefs.port, publicUrl: prefs.publicUrl, tailscale }) : [],
+    tailscale,
+    devices: deviceRegistry ? deviceRegistry.list() : [],
+    pairing: deviceRegistry && listening ? deviceRegistry.activePairing() : null,
+  };
+}
+
+// Applies the saved preference: opens, moves or closes the device listener.
+async function applyMobileAccess(options) {
+  const userDataDir = app.getPath('userData');
+  const prefs = mobileAccess.readPrefs(userDataDir);
+  if (prefs.error) logWarn('[fire-tools] mobile devices preference:', prefs.error);
+  try {
+    if (!prefs.enabled || !embeddedServer || !deviceRegistry) {
+      if (deviceRegistry) deviceRegistry.cancelPairing();
+      await closeDeviceListener();
+      return mobileAccessState(prefs, options);
+    }
+    const host = mobileAccess.listenHost(prefs.reach);
+    if (deviceListener.port !== prefs.port || deviceListener.host !== host) {
+      deviceRegistry.cancelPairing();
+      try {
+        await embeddedServer.openDeviceListener({
+          port: prefs.port,
+          host,
+          authenticate: (token) => deviceRegistry.authenticate(token),
+          claimPairing: (code, name) => deviceRegistry.claim(code, name),
+          revokeDevice: (id) => deviceRegistry.revoke(id),
+          onDevicesChanged: notifyMobileAccessChanged,
+          createBackup: () => createDatabaseBackup().then(() => ({ ok: true }), (err) => {
+            logError('[fire-tools] backup requested by a paired device failed:', err);
+            return { ok: false, error: messageOf(err) };
+          }),
+          clientDir: path.join(__dirname, '..', 'dist-electron'),
+          appVersion: app.getVersion(),
+        });
+        deviceListener = { port: prefs.port, host, error: null };
+        logInfo(`[fire-tools] mobile devices listener on ${host}:${prefs.port}`);
+      } catch (err) {
+        await closeDeviceListener();
+        deviceListener.error = err && err.code === 'EADDRINUSE' ? 'in_use' : messageOf(err);
+        logWarn(`[fire-tools] mobile devices listener could not use port ${prefs.port}:`, err);
+      }
+    }
+    return mobileAccessState(prefs, options);
+  } catch (err) {
+    logError('[fire-tools] could not apply mobile device access:', err);
+    try { await closeDeviceListener(); } catch { /* reported above */ }
+    return { ...(await mobileAccessState(prefs, { detect: false })), ok: false, error: messageOf(err) };
+  }
+}
+
+ipcMain.handle('fire-tools:mobile-access-get', () => serializeMobileAccess(() => applyMobileAccess()));
+
+ipcMain.handle('fire-tools:mobile-access-set', (_event, opts) => serializeMobileAccess(async () => {
+  if (!opts || typeof opts !== 'object') return { ok: false, error: 'Expected { enabled?, reach?, port?, publicUrl? }.' };
+  if (opts.enabled !== undefined && typeof opts.enabled !== 'boolean') return { ok: false, error: 'enabled must be a boolean.' };
+  if (opts.reach !== undefined && !mobileAccess.isReach(opts.reach)) return { ok: false, error: 'reach must be "lan" or "tailscale".' };
+  if (opts.port !== undefined && !mobileAccess.isValidPort(opts.port)) {
+    return { ok: false, error: 'Port must be a whole number between 1024 and 65535.' };
+  }
+  const userDataDir = app.getPath('userData');
+  const prefs = mobileAccess.readPrefs(userDataDir);
+  const next = { ...prefs };
+  if (opts.enabled !== undefined) next.enabled = opts.enabled;
+  if (opts.reach !== undefined) next.reach = opts.reach;
+  if (opts.port !== undefined) next.port = opts.port;
+  if (opts.publicUrl !== undefined) {
+    const parsed = mobileAccess.normalizePublicUrl(opts.publicUrl);
+    if (!parsed.ok) return { ok: false, error: 'invalid_public_url' };
+    next.publicUrl = parsed.origin;
+  }
+  try {
+    mobileAccess.writePrefs(userDataDir, next);
+  } catch (err) {
+    logError('[fire-tools] could not save the mobile devices preference:', err);
+    return { ...(await mobileAccessState(prefs, { detect: false })), ok: false, error: messageOf(err) };
+  }
+  logInfo(`[fire-tools] mobile device access ${next.enabled ? 'enabled' : 'disabled'} (${next.reach}, port ${next.port})`);
+  return applyMobileAccess();
+}));
+
+ipcMain.handle('fire-tools:mobile-access-pair', (_event, opts) => serializeMobileAccess(async () => {
+  const access = opts && opts.access === 'read' ? 'read' : 'full';
+  const state = await applyMobileAccess();
+  if (!state.ok || !state.listening || !deviceRegistry) {
+    return { ...state, ok: false, error: state.error || 'not_listening' };
+  }
+  const offer = deviceRegistry.startPairing(access);
+  logInfo(`[fire-tools] mobile device pairing started (${access})`);
+  return {
+    ...state,
+    pairing: { access: offer.access, expiresAt: offer.expiresAt },
+    // The code is short lived and single use; device tokens never reach the renderer.
+    offer: { code: offer.code, links: state.addresses.map((origin) => mobileAccess.pairingLink(origin, offer.code)) },
+  };
+}));
+
+ipcMain.handle('fire-tools:mobile-access-cancel-pairing', () => serializeMobileAccess(() => {
+  if (deviceRegistry) deviceRegistry.cancelPairing();
+  return applyMobileAccess({ detect: false });
+}));
+
+ipcMain.handle('fire-tools:mobile-access-revoke', (_event, opts) => serializeMobileAccess(async () => {
+  if (!opts || typeof opts.id !== 'string') return { ok: false, error: 'id required' };
+  if (!deviceRegistry) return { ok: false, error: 'Mobile devices need the built-in database.' };
+  try {
+    deviceRegistry.revoke(opts.id);
+    logInfo('[fire-tools] a paired device was removed');
+  } catch (err) {
+    logError('[fire-tools] could not remove a paired device:', err);
+    return { ...(await applyMobileAccess({ detect: false })), ok: false, error: messageOf(err) };
+  }
+  return applyMobileAccess({ detect: false });
+}));
 
 ipcMain.handle('fire-tools:get-db-encryption-status', () => ({
   encrypted: embeddedServer ? embeddedServer.encrypted : false,
@@ -664,16 +833,7 @@ ipcMain.handle('fire-tools:backups-list', async () => {
 
 ipcMain.handle('fire-tools:backups-create', async () => {
   try {
-    const result = await backup.createBackup({
-      userDataDir: app.getPath('userData'),
-      version: app.getVersion(),
-    });
-    const prefs = await updater.getPrefs();
-    await backup.rotateBackups({
-      userDataDir: app.getPath('userData'),
-      keep: prefs && typeof prefs.keepBackups === 'number' ? prefs.keepBackups : 3,
-    });
-    return { ok: true, backup: result };
+    return { ok: true, backup: await createDatabaseBackup() };
   } catch (err) {
     console.error('[fire-tools] backups create failed:', err);
     return { ok: false, error: err && err.message ? err.message : String(err) };
@@ -734,6 +894,7 @@ app.whenReady().then(async () => {
 
   await startEmbedded();
   await serializeApiAccess(() => applyApiAccess());
+  await serializeMobileAccess(() => applyMobileAccess({ detect: false }));
   installMenu();
   createWindow();
 
@@ -763,6 +924,11 @@ app.on('before-quit', async (event) => {
     apiAccess.removeDiscovery(app.getPath('userData'));
   } catch (err) {
     console.error('[fire-tools] could not remove the API connection file:', err);
+  }
+  try {
+    if (deviceRegistry) deviceRegistry.flush();
+  } catch (err) {
+    console.error('[fire-tools] could not save paired device activity:', err);
   }
   if (!embeddedServer) return;
   const server = embeddedServer;

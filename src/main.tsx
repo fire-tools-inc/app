@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
+import { DeviceGate } from './components/DeviceGate'
 import './index.css'
 import { i18nReady } from './i18n'
 import { logger } from './utils/logger'
@@ -22,7 +23,9 @@ void i18nReady
   .then(() => {
     root.render(
       <React.StrictMode>
-        <App />
+        <DeviceGate>
+          <App />
+        </DeviceGate>
       </React.StrictMode>,
     )
   })

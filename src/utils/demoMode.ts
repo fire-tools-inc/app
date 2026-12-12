@@ -3,7 +3,8 @@
  *
  * The SPA is the public demo: every web build (dev server, GitHub Pages,
  * any HTTP(S) host) boots as a sandbox with mock data and disabled
- * persistence. Only Electron (file://) and the unit tests opt out.
+ * persistence. Only Electron (file://), a device client served by a desktop
+ * app (Settings > Mobile devices) and the unit tests opt out.
  * Self-hosted users get the full app via Electron or by pointing the
  * Electron shell at their own backend.
  */
@@ -12,6 +13,7 @@ import type { Asset, AssetClass, AllocationMode } from '../types/assetAllocation
 import type { CalculatorInputs } from '../types/calculator';
 import type { ExpenseTrackerData } from '../types/expenseTracker';
 import type { NetWorthTrackerData } from '../types/netWorthTracker';
+import { isDeviceClient } from './deviceClient';
 import {
   DEFAULT_INPUTS,
   getDemoAssetAllocationData,
@@ -28,6 +30,10 @@ function detectDemoMode(): boolean {
   // doesn't fall through to the web demo guards below.
   const w = window as unknown as { fireTools?: unknown };
   if (w.fireTools) {
+    return false;
+  }
+  // Served by a desktop app to a paired phone or tablet: real data, not the demo.
+  if (isDeviceClient()) {
     return false;
   }
   // Packaged Electron loads via file:// — never demo there.

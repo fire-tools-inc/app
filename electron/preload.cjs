@@ -8,6 +8,7 @@ const ALLOWED_MAIN_TO_RENDERER = new Set([
   'fire-tools:navigate',
   'fire-tools:menu-action',
   'fire-tools:updater-event',
+  'fire-tools:mobile-access-changed',
 ]);
 
 function subscribe(channel, callback) {
@@ -57,6 +58,14 @@ contextBridge.exposeInMainWorld('fireTools', {
     set: (opts) => ipcRenderer.invoke('fire-tools:api-access-set', opts),
     regenerateToken: () => ipcRenderer.invoke('fire-tools:api-access-regenerate'),
     copyToken: () => ipcRenderer.invoke('fire-tools:api-access-copy-token'),
+  },
+  mobileAccess: {
+    get: () => ipcRenderer.invoke('fire-tools:mobile-access-get'),
+    set: (opts) => ipcRenderer.invoke('fire-tools:mobile-access-set', opts),
+    pair: (opts) => ipcRenderer.invoke('fire-tools:mobile-access-pair', opts),
+    cancelPairing: () => ipcRenderer.invoke('fire-tools:mobile-access-cancel-pairing'),
+    revoke: (opts) => ipcRenderer.invoke('fire-tools:mobile-access-revoke', opts),
+    onChanged: (callback) => subscribe('fire-tools:mobile-access-changed', callback),
   },
   logs: {
     append: (line) => ipcRenderer.invoke('fire-tools:log-append', line),

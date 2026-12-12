@@ -8,9 +8,10 @@
  * agent using the API) are pulled in by polling `GET /sync/status`.
  */
 
-import { apiFetchAt, resolveBackend as resolveConfiguredBackend, type ResolvedBackend } from '../apiClient';
+import { apiFetch, apiFetchAt, resolveBackend as resolveConfiguredBackend, type ResolvedBackend } from '../apiClient';
 import { loadSettings, subscribeToSettingsChanges } from '../cookieSettings';
 import { IS_DEMO_MODE } from '../demoMode';
+import { isDeviceClient, loadDevicePairing } from '../deviceClient';
 import { logger } from '../logger';
 import { SYNC_ADAPTERS } from './adapters';
 import { canonicalStringify, isPlainObject } from './canonical';
@@ -52,6 +53,8 @@ const MIN_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 30_000;
 const MAX_REJECTION_SPLITS = 50;
 const MAX_OUTBOX_ENTRIES = 100;
+/** Error code of a desktop that refuses a change from a view-only device. */
+const READ_ONLY_DEVICE_CODE = 'read_only_device';
 
 type FailureKind = 'network' | 'retryable' | 'unauthorized' | 'rejected';
 
@@ -119,12 +122,20 @@ export interface RemoteChangeEvent {
 }
 
 const defaultExpectsBackend = (): boolean => {
+  if (isDeviceClient()) return loadDevicePairing() !== null;
   const { backend } = loadSettings();
   if (backend.mode === 'custom') return Boolean(backend.customUrl);
   return typeof window !== 'undefined' && typeof window.fireTools?.getEmbeddedBackend === 'function';
 };
 
 const defaultCreateBackup = async (): Promise<BackupResult> => {
+  if (isDeviceClient()) {
+    // The database lives on the desktop; ask it to keep a restorable copy.
+    const response = await apiFetch('/device/backups', { method: 'POST', cache: 'no-store' });
+    if (response.ok) return { ok: true };
+    const envelope = await response.json().catch(() => null) as { error?: { message?: unknown } } | null;
+    return { ok: false, error: typeof envelope?.error?.message === 'string' ? envelope.error.message : `HTTP ${response.status}` };
+  }
   const create = typeof window !== 'undefined' ? window.fireTools?.backups?.create : undefined;
   if (!create) return { ok: false, error: 'Database backups are not available in this app.' };
   const result = await create();
@@ -132,6 +143,7 @@ const defaultCreateBackup = async (): Promise<BackupResult> => {
 };
 
 const backendConfigKey = (): string => {
+  if (isDeviceClient()) return `device|${loadDevicePairing()?.token ?? ''}`;
   const { backend } = loadSettings();
   return backend.mode === 'custom' ? `custom|${backend.customUrl ?? ''}|${backend.customToken ?? ''}` : 'embedded';
 };
@@ -352,7 +364,8 @@ export class BackendSyncEngine {
       this.resolving = true;
       this.scheduleEmit();
       try {
-        if (choice === 'device' && this.backend.mode === 'embedded') {
+        // A custom backend is backed up by whoever runs it; the desktop database by the app.
+        if (choice === 'device' && this.backend.mode !== 'custom') {
           this.backupPromise = null;
           const backup = await this.ensureBackup();
           if (!backup.ok) {
@@ -532,6 +545,12 @@ export class BackendSyncEngine {
     const local = adapter.readLocal();
     const localEmpty = adapter.isEmpty(local);
 
+    if (this.backend?.mode === 'device' && loadDevicePairing()?.device.access === 'read') {
+      // A view-only device mirrors the desktop and never initializes or replaces its data.
+      await this.hydrate(domain, seq);
+      return;
+    }
+
     if (!remote.initialized) {
       if (localEmpty) {
         // Agent-first onboarding: the database copy wins.
@@ -539,7 +558,7 @@ export class BackendSyncEngine {
         await this.hydrate(domain, seq);
         return;
       }
-      if (this.backend?.mode === 'custom') {
+      if (this.backend?.mode !== 'embedded') {
         const server = await this.getState(domain);
         if (server.data !== null && !adapter.isEmpty(server.data)) {
           if (this.sameContent(adapter, local, server.data)) {
@@ -945,7 +964,8 @@ export class BackendSyncEngine {
     const code = typeof envelope?.error?.code === 'string' ? envelope.error.code : `http_${response.status}`;
     const message = typeof envelope?.error?.message === 'string' ? envelope.error.message : `HTTP ${response.status}`;
     const status = response.status;
-    const kind: FailureKind = status === 401 || status === 403
+    // A view-only device keeps its access: only the change is refused.
+    const kind: FailureKind = status === 401 || (status === 403 && code !== READ_ONLY_DEVICE_CODE)
       ? 'unauthorized'
       : status === 408 || status === 425 || status === 429 || status >= 500 ? 'retryable' : 'rejected';
     throw new SyncHttpError(kind, status, code, message, path, envelope?.error?.details);

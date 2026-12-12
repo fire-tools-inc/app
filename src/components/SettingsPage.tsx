@@ -27,6 +27,9 @@ import type { NetWorthTrackerData } from '../types/netWorthTracker';
 import { Tooltip } from './Tooltip';
 import { MaterialIcon } from './MaterialIcon';
 import { ApiAccessSection } from './ApiAccessSection';
+import { MobileAccessSection } from './MobileAccessSection';
+import { DeviceConnectionSection } from './DeviceConnectionSection';
+import { isDeviceClient } from '../utils/deviceClient';
 import { PageHeader } from './PageHeader';
 import { WorkbookImportDialog, downloadWorkbookTemplateFile } from './WorkbookImportDialog';
 import { ExpenseWorkbookImportDialog, downloadExpenseTemplateFile } from './ExpenseWorkbookImportDialog';
@@ -68,7 +71,7 @@ interface SettingsPageProps {
 }
 
 // Section identifiers for collapsible state
-const SETTINGS_SECTIONS = ['language', 'account', 'fire', 'display', 'privacy', 'security', 'backend', 'apiAccess', 'updater', 'advanced', 'experimental', 'notifications', 'email', 'disclaimer', 'currency', 'marketData', 'categories', 'data', 'auditLog', 'support', 'about'] as const;
+const SETTINGS_SECTIONS = ['language', 'account', 'fire', 'display', 'privacy', 'security', 'backend', 'deviceConnection', 'apiAccess', 'mobileAccess', 'updater', 'advanced', 'experimental', 'notifications', 'email', 'disclaimer', 'currency', 'marketData', 'categories', 'data', 'auditLog', 'support', 'about'] as const;
 type SettingsSection = typeof SETTINGS_SECTIONS[number];
 /** Collapsible sections plus the AI model configuration disclosure. */
 type CollapsiblePanel = SettingsSection | 'aiConfiguration';
@@ -1953,8 +1956,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onSettingsChange }) 
           )}
         </section>
 
-        {/* Backend */}
-        <section className="settings-section collapsible-section" data-settings-section="backend" hidden={isSectionHidden('backend')}>
+        <DeviceConnectionSection
+          collapsed={isSectionCollapsed('deviceConnection')}
+          onToggle={() => toggleSection('deviceConnection')}
+          hidden={isSectionHidden('deviceConnection')}
+          sectionKey="deviceConnection"
+        />
+
+        {/* Backend: a device client always uses the desktop that served it. */}
+        <section className="settings-section collapsible-section" data-settings-section="backend" hidden={isSectionHidden('backend') || isDeviceClient()}>
           <button
             className="collapsible-header"
             onClick={() => toggleSection('backend')}
@@ -2065,6 +2075,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onSettingsChange }) 
           onToggle={() => toggleSection('apiAccess')}
           hidden={isSectionHidden('apiAccess')}
           sectionKey="apiAccess"
+        />
+
+        <MobileAccessSection
+          collapsed={isSectionCollapsed('mobileAccess')}
+          onToggle={() => toggleSection('mobileAccess')}
+          hidden={isSectionHidden('mobileAccess')}
+          sectionKey="mobileAccess"
         />
 
         {/* Security — DB encryption (Electron only) */}

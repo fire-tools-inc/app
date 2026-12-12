@@ -1,0 +1,90 @@
+.mobile-access-addresses,
+.mobile-access-devices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mobile-access-addresses li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.mobile-access-addresses .api-access-value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mobile-access-settings .api-access-port input[type="url"] {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.mobile-access-devices li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+}
+
+.mobile-access-devices p {
+  margin: 0;
+}
+
+.mobile-access-devices__name {
+  color: var(--text-primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mobile-access-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.25rem;
+  align-items: flex-start;
+}
+
+.mobile-access-offer__body {
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mobile-access-offer__body p {
+  margin: 0;
+}
+
+.mobile-access-offer__body .api-access-actions {
+  margin-top: 0;
+}
+
+/* A QR code must stay dark on white with a quiet zone, whatever the theme. */
+.mobile-access-qr {
+  flex: 0 0 auto;
+  width: 13rem;
+  height: 13rem;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.mobile-access-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--text-primary);
+}
+
+.mobile-access-tailscale .callout {
+  margin: 0.5rem 0 0;
+}
