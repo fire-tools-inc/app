@@ -90,6 +90,76 @@ OS user that has the token can use the API, including when the database is
 passphrase-encrypted; the settings copy says so. Code: `electron/apiAccess.cjs`,
 `EmbeddedServer.openPublicListener()`, IPC `fire-tools:api-access-*`.
 
+## Mobile devices (desktop)
+
+**Settings > Mobile devices** is off by default and separate from API access.
+When on, the main process opens a third listener, the **device gateway**
+(`server/src/deviceGateway.ts`), in front of the same Express app:
+
+| Reach | Bind address | Transport | How a phone gets there |
+| --- | --- | --- | --- |
+| `lan` | `0.0.0.0:47821` | plain HTTP | `http://<private address>:47821` |
+| `tailscale` | `127.0.0.1:47821` | HTTPS, terminated by Tailscale | `tailscale serve --bg 47821`, run by the user |
+
+The gateway, in order:
+
+1. refuses any source address outside loopback, RFC 1918, link-local, CGNAT
+   (`100.64.0.0/10`, the Tailscale range) and their IPv6 equivalents with
+   `403 network_not_allowed`;
+2. answers `GET /api/v1/health` with status and version only;
+3. answers `POST /api/v1/device-pairings/claim` (10 requests a minute per
+   address) by exchanging the one-time code for a device token;
+4. requires a device token for everything else under `/api/v1`
+   (`401 unauthorized`; 30 failures in 5 minutes per address are rate limited);
+5. serves `GET|DELETE /api/v1/device` and `POST /api/v1/device/backups` itself;
+6. refuses every non-GET request from a view-only device
+   (`403 read_only_device`) and every `/admin/*` and `/receipt-pairings`
+   request (`403 desktop_only`);
+7. removes `x-user-id`, marks the request as authenticated and hands it to the
+   main API, so a device never needs or sees the app's own token;
+8. serves the built web client (`dist-electron`) under `/app/` with a strict
+   Content-Security-Policy and
+   `<meta name="fire-tools-client" content="device">` injected into
+   `index.html`.
+
+Pairing and devices (`server/src/deviceRegistry.ts`, file
+`paired-devices.json`, mode `0600`, next to the database):
+
+- A pairing code has 8 characters from an alphabet without look-alikes, lasts
+  10 minutes, works once and is cancelled after 5 wrong attempts. Only one
+  pairing is open at a time and it lives in memory.
+- A device token is 32 random bytes. Only its SHA-256 hash is stored, with the
+  device id, name, access level (`full` or `read`), pairing time and last
+  connection. At most 20 devices can be paired.
+- Turning the setting off closes the listener and keeps the devices; removing
+  a device deletes its hash.
+
+Tailscale (`electron/mobileAccess.cjs`): the app only reads
+`tailscale status --json --peers=false` and `tailscale serve status --json` to
+find the tailnet name and whether a Serve mount already forwards to the port.
+It shows the command to run and never changes the Tailscale configuration. A
+Funnel mount on the same address is reported as a danger. Preferences are in
+`mobile-access.json` (`enabled`, `reach`, `port`, optional HTTPS `publicUrl`).
+
+The web client in device mode (`src/utils/deviceClient.ts`,
+`src/components/DeviceGate.tsx`): detects the meta marker, uses `HashRouter`,
+keeps `localStorage` authoritative, is never the demo, and shows the pairing
+screen until `fire-tools-device-pairing` holds a token. `getApiBackend()` then
+returns `{ baseUrl: location.origin + '/api/v1', token, mode: 'device' }` and
+the regular sync engine runs against it. Differences from the desktop renderer:
+
+- a device never silently replaces desktop data: any difference at first sync
+  becomes the "which copy" prompt, and choosing the device's copy calls
+  `POST /device/backups` first;
+- a view-only device only hydrates from the desktop;
+- `403 read_only_device` is a rejected change (listed, then the desktop copy is
+  reloaded), not a lost token;
+- `401` shows the pairing screen again with the option to erase local data.
+
+IPC: `fire-tools:mobile-access-get|set|pair|cancel-pairing|revoke` and the
+`fire-tools:mobile-access-changed` event. User guide:
+[Use Fire Tools on your phone or tablet](../user/mobile-devices.md).
+
 ## Endpoints for clients
 
 | Purpose | Route |

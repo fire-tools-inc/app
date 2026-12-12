@@ -3522,7 +3522,7 @@
       "nameHint": "Shown in the list of paired devices on the computer.",
       "submit": "Pair this device",
       "working": "Pairing",
-      "storageNote": "After pairing, this browser keeps a copy of your data so the app also opens when the computer is unreachable. Pair only devices you own.",
+      "storageNote": "After pairing, this browser keeps a copy of your data, so you can keep working if the connection drops while the app is open. Pair only devices you own.",
       "erase": "Erase Fire Tools data from this device"
     },
     "errors": {
@@ -3534,7 +3534,7 @@
       "unknown": "Pairing failed: {{message}}"
     },
     "connection": {
-      "description": "This device uses the Fire Tools data on your computer. Changes sync while the computer is reachable; without it, the app shows the copy stored in this browser.",
+      "description": "This device uses the Fire Tools data on your computer, and opening the app needs the computer to be reachable. If the connection drops while the app is open, changes stay in this browser and are sent when the computer is back.",
       "nameLabel": "Device",
       "accessFull": "View and edit",
       "accessRead": "View only",

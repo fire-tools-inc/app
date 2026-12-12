@@ -113,9 +113,9 @@ jobs:
               - 'src/utils/{expensePlanning,cashflowSchedules,scheduledTransactions,savingsGoals,importCategorizationRules,demoExpensePlanning}*'
               - 'server/src/{documentParser,documentWorker,receiptFiles}.*'
               - 'server/src/routes/{receipts,sync}.ts'
-              - 'server/src/{app,auth,embed}.ts'
+              - 'server/src/{app,auth,embed,deviceGateway,deviceRegistry}.ts'
               - 'server/src/sync/**'
-              - 'src/utils/{apiBase,apiClient,cookieStorage}.ts'
+              - 'src/utils/{apiBase,apiClient,cookieStorage,deviceClient}.ts'
               - 'src/utils/backendSync/**'
               - 'server/public/**'
               - 'src/hooks/**'
@@ -130,7 +130,7 @@ jobs:
             # Full suite when shared utilities/components/types change, or when
             # build config / package files change.
             full:
-              - 'electron/{updater,mac-updater,mac-install,backup,apiAccess}.cjs'
+              - 'electron/{updater,mac-updater,mac-install,backup,apiAccess,mobileAccess}.cjs'
               - 'scripts/{release.sh,auto-release.sh,release-version.mjs,bump-version.mjs}'
               - '.github/workflows/{release,version-bump}.yml'
               - 'tests/setup.ts'
@@ -142,7 +142,7 @@ jobs:
               - 'src/types/**'
               - 'src/hooks/**'
               - 'src/utils/cookieSettings.ts'
-              - 'src/utils/{apiBase,apiClient,cookieStorage}.ts'
+              - 'src/utils/{apiBase,apiClient,cookieStorage,deviceClient}.ts'
               - 'src/utils/backendSync/**'
               - 'package.json'
               - 'package-lock.json'

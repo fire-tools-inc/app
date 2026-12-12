@@ -23,6 +23,7 @@ walkthrough and a screenshot so you can see exactly what to expect.
 - [CSV import of current and historical income, expenses, net worth, stocks and pensions](./csv-import.md)
 - [Questionnaire (guided setup)](./questionnaire.md)
 - [Use the Fire Tools API (scripts, apps and AI agents)](./api-access.md)
+- [Use Fire Tools on your phone or tablet (Wi-Fi or Tailscale)](./mobile-devices.md)
 - [Settings, language, data export](./settings.md)
 
 ## How to install

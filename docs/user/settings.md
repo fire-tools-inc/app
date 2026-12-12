@@ -134,6 +134,21 @@ by default, changeable), an **Access token** you can copy or regenerate, and a
 restarts until you regenerate it or turn access off. See
 [Use the Fire Tools API](./api-access.md).
 
+### Mobile devices
+
+Desktop only, off by default. **Settings > Mobile devices** lets phones and
+tablets you pair open Fire Tools in their browser and work on the data stored
+on this computer, over your Wi-Fi or through Tailscale Serve. The section
+shows the address for devices, a one-time pairing code with a QR code, and the
+list of paired devices, each of which you can remove. A device is paired as
+**View and edit** or **View only**. See
+[Use Fire Tools on your phone or tablet](./mobile-devices.md).
+
+On a paired device, **Settings > This device** shows the computer it uses and
+lets you unpair it, which erases the Fire Tools data stored in that browser.
+**Settings > Backend** is not shown there: a paired device always uses the
+computer that served it.
+
 ## Audit log
 
 The **Audit log** panel records meaningful actions you take — creating,

@@ -3454,7 +3454,7 @@
       "nameHint": "Compare nell'elenco dei dispositivi associati sul computer.",
       "submit": "Associa questo dispositivo",
       "working": "Associazione in corso",
-      "storageNote": "Dopo l'associazione, questo browser conserva una copia dei tuoi dati, così l'app si apre anche quando il computer non è raggiungibile. Associa solo dispositivi tuoi.",
+      "storageNote": "Dopo l'associazione, questo browser conserva una copia dei tuoi dati, così puoi continuare a lavorare se la connessione cade mentre l'app è aperta. Associa solo dispositivi tuoi.",
       "erase": "Cancella i dati di Fire Tools da questo dispositivo"
     },
     "errors": {
@@ -3466,7 +3466,7 @@
       "unknown": "Associazione non riuscita: {{message}}"
     },
     "connection": {
-      "description": "Questo dispositivo usa i dati di Fire Tools presenti sul tuo computer. Le modifiche si sincronizzano quando il computer è raggiungibile; altrimenti l'app mostra la copia salvata in questo browser.",
+      "description": "Questo dispositivo usa i dati di Fire Tools presenti sul tuo computer, e per aprire l'app il computer deve essere raggiungibile. Se la connessione cade mentre l'app è aperta, le modifiche restano in questo browser e vengono inviate quando il computer torna raggiungibile.",
       "nameLabel": "Dispositivo",
       "accessFull": "Visualizza e modifica",
       "accessRead": "Sola visualizzazione",

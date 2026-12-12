@@ -3454,7 +3454,7 @@
       "nameHint": "Se muestra en la lista de dispositivos vinculados del ordenador.",
       "submit": "Vincular este dispositivo",
       "working": "Vinculando",
-      "storageNote": "Tras la vinculación, este navegador guarda una copia de tus datos para que la aplicación también se abra cuando el ordenador no esté accesible. Vincula solo dispositivos que sean tuyos.",
+      "storageNote": "Tras la vinculación, este navegador guarda una copia de tus datos para que puedas seguir trabajando si la conexión se corta mientras la aplicación está abierta. Vincula solo dispositivos que sean tuyos.",
       "erase": "Borrar los datos de Fire Tools de este dispositivo"
     },
     "errors": {
@@ -3466,7 +3466,7 @@
       "unknown": "La vinculación falló: {{message}}"
     },
     "connection": {
-      "description": "Este dispositivo usa los datos de Fire Tools de tu ordenador. Los cambios se sincronizan mientras el ordenador esté accesible; si no, la aplicación muestra la copia guardada en este navegador.",
+      "description": "Este dispositivo usa los datos de Fire Tools de tu ordenador, y para abrir la aplicación el ordenador debe estar accesible. Si la conexión se corta mientras la aplicación está abierta, los cambios se quedan en este navegador y se envían cuando el ordenador vuelve a estar accesible.",
       "nameLabel": "Dispositivo",
       "accessFull": "Ver y editar",
       "accessRead": "Solo ver",

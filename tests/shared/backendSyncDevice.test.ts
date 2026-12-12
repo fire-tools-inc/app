@@ -144,6 +144,31 @@ describe('paired view-only device', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('keeps mirroring an uninitialized domain without reloading it on every poll', async () => {
+    server.seed('calculator', calculatorFixture(), false);
+    const engine = createEngine();
+    await engine.init();
+    await settle(engine);
+    const events: number[] = [];
+    engine.subscribeRemoteChanges((event) => events.push(event.generation));
+    const reads = () => server.requestsTo('GET', '/state/calculator').length;
+    const before = reads();
+
+    await engine.pollNow();
+    await settle(engine);
+    await engine.pollNow();
+    await settle(engine);
+    expect(reads()).toBe(before);
+    expect(events).toEqual([]);
+
+    server.agentWrite('calculator', { set: { inputs: { ...calculatorFixture(), initialSavings: 4242 } } });
+    await engine.pollNow();
+    await settle(engine);
+    expect(loadFireCalculatorInputs()?.initialSavings).toBe(4242);
+    expect(reads()).toBe(before + 1);
+    expect(server.isInitialized('calculator')).toBe(false);
+  });
+
   it('lists a refused edit, restores the desktop data and stays connected', async () => {
     server.seed('calculator', calculatorFixture(), true);
     server.validators.calculator = () => ({

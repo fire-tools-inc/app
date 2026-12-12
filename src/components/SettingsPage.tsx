@@ -3213,7 +3213,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onSettingsChange }) 
               </div>
               )}
 
-              <div className="data-management-group">
+              {!isDeviceClient() && <div className="data-management-group">
                 <div className="subsection-header-with-tooltip">
                   <h3><MaterialIcon name="school" /> {t('settings.guidedTour')}</h3>
                   <Tooltip content={t('settings.tooltips.guidedTour')} position="right" maxWidth={350}>
@@ -3228,7 +3228,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onSettingsChange }) 
                 }}>
                   <MaterialIcon name="refresh" /> {t('settings.restartTour')}
                 </button>
-              </div>
+              </div>}
 
               <div className="data-management-group">
                 <div className="subsection-header-with-tooltip">

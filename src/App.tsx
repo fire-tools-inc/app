@@ -139,8 +139,10 @@ function App() {
   const [isNavigationOpen, setIsNavigationOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(loadSidebarCollapsed);
   const [uiPreferencesRevision, setUiPreferencesRevision] = useState(0);
+  // The tour loads sample data, which a paired device would send to the
+  // desktop: onboarding belongs to the desktop app.
   const shouldLoadTour = useMemo(
-    () => uiPreferencesRevision > 0 && !loadTourCompleted(),
+    () => uiPreferencesRevision > 0 && !isDeviceClient() && !loadTourCompleted(),
     [uiPreferencesRevision],
   );
   
@@ -330,7 +332,7 @@ function App() {
             policyType={policyModalType || 'privacy'}
             onSwitchPolicy={openPolicy}
           />
-          {!isElectron && <CookieConsent />}
+          {!isElectron && !isDeviceClient() && <CookieConsent />}
           {shouldLoadTour && (
             <Suspense fallback={null}>
               <GuidedTour />

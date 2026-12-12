@@ -3454,7 +3454,7 @@
       "nameHint": "Wird in der Liste der gekoppelten Geräte auf dem Computer angezeigt.",
       "submit": "Dieses Gerät koppeln",
       "working": "Kopplung läuft",
-      "storageNote": "Nach der Kopplung speichert dieser Browser eine Kopie deiner Daten, damit sich die App auch öffnet, wenn der Computer nicht erreichbar ist. Kopple nur Geräte, die dir gehören.",
+      "storageNote": "Nach der Kopplung speichert dieser Browser eine Kopie deiner Daten, damit du weiterarbeiten kannst, wenn die Verbindung abbricht, während die App geöffnet ist. Kopple nur Geräte, die dir gehören.",
       "erase": "Fire-Tools-Daten von diesem Gerät löschen"
     },
     "errors": {
@@ -3466,7 +3466,7 @@
       "unknown": "Kopplung fehlgeschlagen: {{message}}"
     },
     "connection": {
-      "description": "Dieses Gerät nutzt die Fire-Tools-Daten auf deinem Computer. Änderungen werden synchronisiert, solange der Computer erreichbar ist; sonst zeigt die App die in diesem Browser gespeicherte Kopie.",
+      "description": "Dieses Gerät nutzt die Fire-Tools-Daten auf deinem Computer. Zum Öffnen der App muss der Computer erreichbar sein. Bricht die Verbindung ab, während die App geöffnet ist, bleiben Änderungen in diesem Browser und werden gesendet, sobald der Computer wieder erreichbar ist.",
       "nameLabel": "Gerät",
       "accessFull": "Ansehen und bearbeiten",
       "accessRead": "Nur ansehen",

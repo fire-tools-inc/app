@@ -3454,7 +3454,7 @@
       "nameHint": "Affiché dans la liste des appareils associés sur l'ordinateur.",
       "submit": "Associer cet appareil",
       "working": "Association en cours",
-      "storageNote": "Après l'association, ce navigateur conserve une copie de vos données afin que l'application s'ouvre aussi lorsque l'ordinateur est injoignable. N'associez que des appareils qui vous appartiennent.",
+      "storageNote": "Après l'association, ce navigateur conserve une copie de vos données : vous pouvez continuer à travailler si la connexion est coupée pendant que l'application est ouverte. N'associez que des appareils qui vous appartiennent.",
       "erase": "Effacer les données Fire Tools de cet appareil"
     },
     "errors": {
@@ -3466,7 +3466,7 @@
       "unknown": "Échec de l'association : {{message}}"
     },
     "connection": {
-      "description": "Cet appareil utilise les données Fire Tools de votre ordinateur. Les modifications se synchronisent lorsque l'ordinateur est joignable ; sinon, l'application affiche la copie enregistrée dans ce navigateur.",
+      "description": "Cet appareil utilise les données Fire Tools de votre ordinateur, et l'ouverture de l'application nécessite que l'ordinateur soit joignable. Si la connexion est coupée pendant que l'application est ouverte, les modifications restent dans ce navigateur et sont envoyées dès que l'ordinateur est de nouveau joignable.",
       "nameLabel": "Appareil",
       "accessFull": "Consulter et modifier",
       "accessRead": "Consultation seule",

@@ -64,6 +64,13 @@ Remote writes (any route) bump SQLite revisions; the app polls
   local clients (`electron/apiAccess.cjs`, fixed loopback port and persistent
   client token) is opt-in and must stay off by default; turning it off revokes
   the client token.
+- Mobile devices (`electron/mobileAccess.cjs`, `server/src/deviceGateway.ts`,
+  `server/src/deviceRegistry.ts`) is opt-in and must stay off by default. The
+  device listener is the only one that may bind beyond loopback. Keep device
+  tokens stored as hashes only, `/admin/*` and `/receipt-pairings` blocked on
+  it, view-only devices limited to GET, and never let a device replace desktop
+  data without the "which copy" prompt and a backup. The app reads Tailscale
+  status but must never change the user's Tailscale configuration.
 - `uiPreferencesSync.ts` mirrors supported backend preferences into local
   stores without blocking application startup.
 - The local backend owns its SQLite data and optional passphrase encryption.

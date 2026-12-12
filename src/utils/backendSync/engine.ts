@@ -524,6 +524,10 @@ export class BackendSyncEngine {
     }
   }
 
+  private mirrorsOnly(): boolean {
+    return this.backend?.mode === 'device' && loadDevicePairing()?.device.access === 'read';
+  }
+
   private async decideDomain(domain: SyncDomain, remote: DomainSyncStatus): Promise<void> {
     const runtime = this.domains[domain];
     const adapter = this.adapters[domain];
@@ -545,7 +549,7 @@ export class BackendSyncEngine {
     const local = adapter.readLocal();
     const localEmpty = adapter.isEmpty(local);
 
-    if (this.backend?.mode === 'device' && loadDevicePairing()?.device.access === 'read') {
+    if (this.mirrorsOnly()) {
       // A view-only device mirrors the desktop and never initializes or replaces its data.
       await this.hydrate(domain, seq);
       return;
@@ -847,8 +851,9 @@ export class BackendSyncEngine {
     try {
       const status = await this.fetchStatus();
       this.markOnline();
+      // A view-only device also mirrors domains it may not initialize.
       if (status.instanceId !== this.instanceId
-        || SYNC_DOMAINS.some((domain) => this.domains[domain].active && !status.domains[domain].initialized)) {
+        || (!this.mirrorsOnly() && SYNC_DOMAINS.some((domain) => this.domains[domain].active && !status.domains[domain].initialized))) {
         throw new InstanceChangedError();
       }
       // Domains with queued changes learn about remote writes from the
