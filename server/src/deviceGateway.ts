@@ -25,6 +25,13 @@ export interface DeviceGatewayOptions {
   api: RequestHandler;
   authenticate: (token: string) => DeviceIdentity | null;
   claimPairing: (code: string, deviceName: string) => ClaimResult;
+  /** Proof that this desktop holds a device's pairing; null for a device it does not know. */
+  proveIdentity: (deviceId: string, nonce: string) => string | null;
+  /**
+   * Every address a device can reach this desktop at, best first. Devices keep
+   * them to follow the desktop from Wi-Fi to the tailnet and back.
+   */
+  addresses?: () => string[] | Promise<string[]>;
   /** Lets a device remove its own pairing. */
   revokeDevice: (id: string) => boolean;
   /** Called after a device was paired or removed itself, so the desktop UI can refresh. */
@@ -70,6 +77,11 @@ const claimBody = z.object({
   deviceName: z.string().max(200).optional(),
 });
 
+const proofBody = z.object({
+  deviceId: z.string().uuid(),
+  nonce: z.string().regex(/^[A-Za-z0-9_-]{22,128}$/),
+});
+
 const limiterMessage = (message: string) => ({ error: { code: 'rate_limited', message } });
 
 function loadClientIndex(clientDir: string | undefined): string | null {
@@ -87,7 +99,7 @@ function loadClientIndex(clientDir: string | undefined): string | null {
 }
 
 export function buildDeviceGateway(options: DeviceGatewayOptions) {
-  const { api, authenticate, claimPairing, revokeDevice, onDevicesChanged, createBackup, clientDir, appVersion } = options;
+  const { api, authenticate, claimPairing, revokeDevice, proveIdentity, addresses, onDevicesChanged, createBackup, clientDir, appVersion } = options;
   const clientIndex = loadClientIndex(clientDir);
   const app = express();
   app.disable('x-powered-by');
@@ -121,14 +133,33 @@ export function buildDeviceGateway(options: DeviceGatewayOptions) {
     message: limiterMessage('Too many requests with an invalid device token. Try again later.'),
   });
 
+  const proofLimiter = rateLimit({
+    windowMs: 60_000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
+    message: limiterMessage('Too many identity checks. Wait a minute and try again.'),
+  });
+
   const deviceOf = (res: Response): DeviceIdentity => res.locals.device as DeviceIdentity;
+
+  // A device that was just paired must get its token even when the addresses cannot be read.
+  const currentAddresses = async (): Promise<string[]> => {
+    if (!addresses) return [];
+    try {
+      return await addresses();
+    } catch (error) {
+      logger.error('device-gateway', 'addresses-unavailable', 'The addresses of this desktop could not be read for a device.', {
+        pii: { error: (error as Error).message },
+      });
+      return [];
+    }
+  };
 
   const device = express.Router();
   device.get('/health', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ status: 'ok', ...(appVersion ? { version: appVersion } : {}) });
   });
 
-  device.post('/device-pairings/claim', claimLimiter, express.json({ limit: '4kb' }), (req, res) => {
+  device.post('/device-pairings/claim', claimLimiter, express.json({ limit: '4kb' }), async (req, res) => {
     const body = parseBody(claimBody, req.body);
     const result = claimPairing(body.code, body.deviceName ?? '');
     res.set('Cache-Control', 'no-store');
@@ -145,7 +176,19 @@ export function buildDeviceGateway(options: DeviceGatewayOptions) {
     }
     logger.systemEvent('device-gateway', 'device-paired', 'A device was paired.', { pii: { device: result.device.name, access: result.device.access } });
     onDevicesChanged?.();
-    res.status(201).json({ token: result.token, device: result.device });
+    res.status(201).json({ token: result.token, device: result.device, addresses: await currentAddresses() });
+  });
+
+  // No token: a device asks this before it sends its token to an address it has not used yet.
+  device.post('/device-proofs', proofLimiter, express.json({ limit: '4kb' }), (req, res) => {
+    const body = parseBody(proofBody, req.body);
+    const proof = proveIdentity(body.deviceId, body.nonce);
+    res.set('Cache-Control', 'no-store');
+    if (!proof) {
+      sendError(res, apiError(404, 'device_unknown', 'This device is not paired with this desktop, or its access was removed.'));
+      return;
+    }
+    res.json({ proof });
   });
 
   const requireDevice: RequestHandler = (req, res, next) => {
@@ -175,8 +218,12 @@ export function buildDeviceGateway(options: DeviceGatewayOptions) {
 
   device.use(failedAuthLimiter, requireDevice);
 
-  device.get('/device', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ device: deviceOf(res), ...(appVersion ? { appVersion } : {}) });
+  device.get('/device', async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({
+      device: deviceOf(res),
+      ...(appVersion ? { appVersion } : {}),
+      addresses: await currentAddresses(),
+    });
   });
 
   device.delete('/device', (_req, res) => {

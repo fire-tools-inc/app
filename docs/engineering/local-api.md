@@ -100,6 +100,12 @@ When on, the main process opens a third listener, the **device gateway**
 | --- | --- | --- | --- |
 | `lan` | `0.0.0.0:47821` | plain HTTP | `http://<private address>:47821` |
 | `tailscale` | `127.0.0.1:47821` | HTTPS, terminated by Tailscale | `tailscale serve --bg 47821`, run by the user |
+| `both` | `0.0.0.0:47821` | both of the above | every address above; before Tailscale Serve is set up, `http://<tailnet IPv4>:47821` (WireGuard-encrypted by Tailscale) |
+
+`both` is Tailscale on top of the local network. Addresses are listed tailnet
+first: the entered HTTPS address, else the Tailscale Serve mount, else this
+computer's tailnet IPv4 address from `tailscale status` (`Self.TailscaleIPs`),
+which reaches the listener directly because it is bound to every interface.
 
 The gateway, in order:
 
@@ -108,19 +114,48 @@ The gateway, in order:
    `403 network_not_allowed`;
 2. answers `GET /api/v1/health` with status and version only;
 3. answers `POST /api/v1/device-pairings/claim` (10 requests a minute per
-   address) by exchanging the one-time code for a device token;
-4. requires a device token for everything else under `/api/v1`
+   address) by exchanging the one-time code for a device token, and tells the
+   device every address of this desktop;
+4. answers `POST /api/v1/device-proofs` (60 requests a minute per address):
+   proof for a paired device that this desktop holds its pairing, see
+   [Following the desktop between networks](#following-the-desktop-between-networks);
+5. requires a device token for everything else under `/api/v1`
    (`401 unauthorized`; 30 failures in 5 minutes per address are rate limited);
-5. serves `GET|DELETE /api/v1/device` and `POST /api/v1/device/backups` itself;
-6. refuses every non-GET request from a view-only device
+6. serves `GET|DELETE /api/v1/device` and `POST /api/v1/device/backups` itself;
+7. refuses every non-GET request from a view-only device
    (`403 read_only_device`) and every `/admin/*` and `/receipt-pairings`
    request (`403 desktop_only`);
-7. removes `x-user-id`, marks the request as authenticated and hands it to the
+8. removes `x-user-id`, marks the request as authenticated and hands it to the
    main API, so a device never needs or sees the app's own token;
 8. serves the built web client (`dist-electron`) under `/app/` with a strict
    Content-Security-Policy and
    `<meta name="fire-tools-client" content="device">` injected into
    `index.html`.
+
+### Following the desktop between networks
+
+With **Connection: Both** a desktop has several addresses: a Tailscale one and
+one or more on the local network. `POST /device-pairings/claim` and
+`GET /device` return them in `addresses`, best first (the same list Settings
+shows; the Electron main process caches it for a minute so a device asking does
+not run the Tailscale CLI each time). The Android app keeps the list and, when
+the address it uses stops answering, moves to another one.
+
+Private addresses are not unique: on another network `192.168.1.20` is someone
+else's computer, and `100.64.0.0/10` is also what mobile carriers use when
+Tailscale is off. So a device never sends its token to an address it has not
+checked in the current session. It first asks `POST /device-proofs` with its
+device id and a fresh nonce, and compares the answer with
+
+```text
+hex(HMAC-SHA256(key: SHA-256(token), message: "fire-tools-desktop-proof-v1\n<deviceId>\n<nonce>"))
+```
+
+The desktop stores the SHA-256 of each token, so it can compute this and no
+other host can. `404 device_unknown` means the desktop removed the device.
+The proof tells the right desktop from another host; it does not protect plain
+HTTP from someone on the same network, who can read the token in later
+requests. Only the Tailscale addresses are encrypted.
 
 Pairing and devices (`server/src/deviceRegistry.ts`, file
 `paired-devices.json`, mode `0600`, next to the database):

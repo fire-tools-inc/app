@@ -11,6 +11,45 @@ const mobileAccess = require('../../electron/mobileAccess.cjs');
 
 const HOST = 'synthetic-desktop.example-tailnet.ts.net';
 
+describe('addresses told to paired devices', () => {
+  it('reads them once per minute, however many devices ask', async () => {
+    let clock = 0;
+    let reads = 0;
+    const cache = mobileAccess.createAddressCache({
+      now: () => clock,
+      load: async () => {
+        reads += 1;
+        return [`http://192.168.1.${reads}:47821`];
+      },
+    });
+    const [first, second] = await Promise.all([cache.get(), cache.get()]);
+    expect(first).toEqual(['http://192.168.1.1:47821']);
+    expect(second).toEqual(first);
+    clock = 59_999;
+    expect(await cache.get()).toEqual(first);
+    expect(reads).toBe(1);
+    clock = 60_000;
+    expect(await cache.get()).toEqual(['http://192.168.1.2:47821']);
+  });
+
+  it('takes what the settings screen just read, forgets on close and reads again after a failure', async () => {
+    let fail = true;
+    const cache = mobileAccess.createAddressCache({
+      now: () => 0,
+      load: async () => {
+        if (fail) throw new Error('synthetic failure');
+        return ['http://192.168.1.20:47821'];
+      },
+    });
+    cache.set(['https://synthetic-desktop.example-tailnet.ts.net']);
+    expect(await cache.get()).toEqual(['https://synthetic-desktop.example-tailnet.ts.net']);
+    cache.clear();
+    await expect(cache.get()).rejects.toThrow('synthetic failure');
+    fail = false;
+    expect(await cache.get()).toEqual(['http://192.168.1.20:47821']);
+  });
+});
+
 describe('electron/mobileAccess.cjs preferences', () => {
   let userDataDir: string;
 
@@ -73,9 +112,42 @@ describe('electron/mobileAccess.cjs addresses', () => {
     expect(mobileAccess.lanOrigins(47821, interfaces)).toEqual(['http://192.168.1.20:47821', 'http://10.0.0.7:47821']);
   });
 
-  it('binds loopback for Tailscale and all interfaces for the local network', () => {
+  it('binds loopback for Tailscale alone and all interfaces as soon as the local network is included', () => {
     expect(mobileAccess.listenHost('tailscale')).toBe('127.0.0.1');
     expect(mobileAccess.listenHost('lan')).toBe('0.0.0.0');
+    expect(mobileAccess.listenHost('both')).toBe('0.0.0.0');
+  });
+
+  it('knows which connections a choice includes', () => {
+    expect(['lan', 'tailscale', 'both'].map(mobileAccess.usesLan)).toEqual([true, false, true]);
+    expect(['lan', 'tailscale', 'both'].map(mobileAccess.usesTailscale)).toEqual([false, true, true]);
+    expect(mobileAccess.isReach('both')).toBe(true);
+    expect(mobileAccess.isReach('internet')).toBe(false);
+  });
+
+  it('offers Tailscale on top of the local network: the tailnet address first, then Wi-Fi', () => {
+    const lanOnly = ['http://192.168.1.20:47821', 'http://10.0.0.7:47821'];
+    const serving = { running: true, serveUrl: `https://${HOST}`, ip: '100.101.102.103' };
+    expect(mobileAccess.phoneOrigins({ reach: 'both', port: 47821, publicUrl: null, tailscale: serving, interfaces }))
+      .toEqual([`https://${HOST}`, ...lanOnly]);
+    expect(mobileAccess.phoneOrigins({ reach: 'both', port: 47821, publicUrl: 'https://proxy.example.test', tailscale: serving, interfaces }))
+      .toEqual(['https://proxy.example.test', ...lanOnly]);
+  });
+
+  it('uses the tailnet address of this computer while Tailscale Serve is not set up', () => {
+    const lanOnly = ['http://192.168.1.20:47821', 'http://10.0.0.7:47821'];
+    const connected = { running: true, serveUrl: null, ip: '100.101.102.103' };
+    expect(mobileAccess.phoneOrigins({ reach: 'both', port: 47821, publicUrl: null, tailscale: connected, interfaces }))
+      .toEqual(['http://100.101.102.103:47821', ...lanOnly]);
+    // Loopback only: the tailnet address cannot reach the listener without Serve.
+    expect(mobileAccess.phoneOrigins({ reach: 'tailscale', port: 47821, publicUrl: null, tailscale: connected, interfaces })).toEqual([]);
+  });
+
+  it('still works on Wi-Fi when Tailscale is missing, stopped or unreadable', () => {
+    const lanOnly = ['http://192.168.1.20:47821', 'http://10.0.0.7:47821'];
+    for (const tailscale of [null, { running: false, serveUrl: null, ip: '100.101.102.103' }, { running: true, serveUrl: null, ip: null }]) {
+      expect(mobileAccess.phoneOrigins({ reach: 'both', port: 47821, publicUrl: null, tailscale, interfaces })).toEqual(lanOnly);
+    }
   });
 
   it('prefers the entered address over the detected Tailscale address', () => {
@@ -148,12 +220,24 @@ describe('electron/mobileAccess.cjs Tailscale detection', () => {
     const run = async (_file: string, args: string[]) => {
       calls.push(args);
       return args[0] === 'status'
-        ? { BackendState: 'Running', Self: { DNSName: `${HOST}.` } }
+        ? { BackendState: 'Running', Self: { DNSName: `${HOST}.`, TailscaleIPs: ['fd7a:115c:a1e0::1', '100.101.102.103'] } }
         : serveConfig('http://127.0.0.1:47821');
     };
     const result = await mobileAccess.readTailscale({ port: 47821, find: () => '/synthetic/tailscale', run });
-    expect(result).toMatchObject({ installed: true, running: true, dnsName: HOST, serveUrl: `https://${HOST}`, funnel: false, error: null });
+    expect(result).toMatchObject({
+      installed: true, running: true, dnsName: HOST, ip: '100.101.102.103', serveUrl: `https://${HOST}`, funnel: false, error: null,
+    });
     expect(calls).toEqual([['status', '--json', '--peers=false'], ['serve', 'status', '--json']]);
+  });
+
+  it('ignores a tailnet address that is missing or not a Tailscale IPv4 address', async () => {
+    for (const ips of [undefined, [], ['fd7a:115c:a1e0::1'], ['192.168.1.20'], ['100.128.0.1'], 'not a list', [42]]) {
+      const run = async (_file: string, args: string[]) => (args[0] === 'status'
+        ? { BackendState: 'Running', Self: { DNSName: `${HOST}.`, TailscaleIPs: ips } }
+        : {});
+      const result = await mobileAccess.readTailscale({ port: 47821, find: () => '/synthetic/tailscale', run });
+      expect(result.ip, JSON.stringify(ips)).toBeNull();
+    }
   });
 
   it('does not ask for the Serve configuration while Tailscale is stopped', async () => {

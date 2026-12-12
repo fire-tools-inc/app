@@ -138,7 +138,7 @@ restarts until you regenerate it or turn access off. See
 
 Desktop only, off by default. **Settings > Mobile devices** lets phones and
 tablets you pair open Fire Tools in their browser and work on the data stored
-on this computer, over your Wi-Fi or through Tailscale Serve. The section
+on this computer, over your Wi-Fi, through Tailscale, or both. The section
 shows the address for devices, a one-time pairing code with a QR code, and the
 list of paired devices, each of which you can remove. A device is paired as
 **View and edit** or **View only**. See

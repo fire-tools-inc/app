@@ -3,7 +3,7 @@
  * network. Only token hashes are stored; a token is shown to its device once,
  * when a one-time pairing code is claimed.
  */
-import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import { logger } from './logger.js';
 
@@ -50,6 +50,12 @@ export interface DeviceRegistry {
   activePairing: () => Omit<PairingOffer, 'code'> | null;
   claim: (code: string, deviceName: string) => ClaimResult;
   authenticate: (token: string) => DeviceIdentity | null;
+  /**
+   * Proof for a paired device that this desktop holds its pairing: an HMAC of
+   * the device's nonce keyed with the SHA-256 of its token, which only the two
+   * of them can compute. Null when the device is not paired.
+   */
+  prove: (deviceId: string, nonce: string) => string | null;
   revoke: (id: string) => boolean;
   revokeAll: () => number;
   /** Writes pending "last seen" times. */
@@ -57,6 +63,7 @@ export interface DeviceRegistry {
 }
 
 const SCHEMA_VERSION = 1;
+const PROOF_CONTEXT = 'fire-tools-desktop-proof-v1';
 export const PAIRING_LIFETIME_MS = 10 * 60 * 1000;
 export const PAIRING_MAX_ATTEMPTS = 5;
 export const MAX_DEVICES = 20;
@@ -215,6 +222,13 @@ export function createDeviceRegistry({ file, now = Date.now }: DeviceRegistryOpt
         }
       }
       return { id: device.id, name: device.name, access: device.access };
+    },
+
+    prove(deviceId, nonce) {
+      const device = devices.find((entry) => entry.id === deviceId);
+      if (!device) return null;
+      return createHmac('sha256', Buffer.from(device.tokenHash, 'hex'))
+        .update(`${PROOF_CONTEXT}\n${deviceId}\n${nonce}`, 'utf8').digest('hex');
     },
 
     revoke(id) {

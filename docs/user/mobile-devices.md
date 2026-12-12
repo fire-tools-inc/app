@@ -15,19 +15,19 @@ a paired device is a second screen for it.
   database (not a custom backend).
 - A phone or tablet with a current browser.
 - Either both on the same Wi-Fi or wired network, or Tailscale installed on
-  both and signed in to the same tailnet.
+  both and signed in to the same tailnet. You can allow both at once.
 
 ## Choose how devices connect
 
 Go to **Settings > Mobile devices**, turn on **Allow paired mobile devices**
 and pick a **Connection**.
 
-| | Wi-Fi or local network | Tailscale |
-| --- | --- | --- |
-| Works | at home, on the same network | anywhere both devices have internet |
-| Encrypted in transit | No | Yes (HTTPS) |
-| Setup | none | one command, once |
-| Opens a port on your network | Yes, while the setting is on | No |
+| | Wi-Fi or local network | Tailscale | Both |
+| --- | --- | --- | --- |
+| Works | at home, on the same network | anywhere both devices have internet | both ways |
+| Encrypted in transit | No | Yes | Yes over Tailscale, no over Wi-Fi |
+| Setup | none | one command, once | none; one command for an `https://` address |
+| Opens a port on your network | Yes, while the setting is on | No | Yes, while the setting is on |
 
 ### Wi-Fi or local network
 
@@ -71,6 +71,38 @@ a different way, enter that `https://` address under **Address for devices
 
 Do not publish the address with Tailscale Funnel. Funnel makes it reachable
 from the whole internet, and Settings warns when it detects that.
+
+### Both
+
+Choose **Both** to use Tailscale on top of your Wi-Fi: devices at home connect
+over the local network, and devices in your tailnet connect through Tailscale
+from anywhere. Settings lists every address, each marked **Tailscale** or
+**Wi-Fi**, and the pairing screen lets you pick which one the QR code uses.
+The Tailscale address comes first.
+
+- With Tailscale installed and connected, devices in your tailnet can connect
+  right away at this computer's tailnet address, such as
+  `http://100.101.102.103:47821`. Tailscale encrypts that connection between
+  your devices, so no extra setup is needed.
+- For an `https://<computer>.<tailnet>.ts.net` address, run the Tailscale
+  Serve command as described above. Settings then shows that address instead.
+  The web app in a phone browser works best with it, because browsers enable
+  some features (such as the camera) only on `https://` addresses.
+- Without Tailscale, **Both** behaves like **Wi-Fi or local network** and
+  Settings says what is missing.
+
+What applies to Wi-Fi still applies here: the port is open on your local
+network and that part is not encrypted. Choose **Tailscale** alone if nothing
+should be reachable from the local network.
+
+The Android app follows the computer by itself: it learns every address when it
+pairs, uses Wi-Fi or Tailscale depending on which one answers, and switches
+when you leave home or come back. Before it uses an address it checks that the
+computer behind it is the one it was paired with. Tailscale must be connected
+on the phone for the Tailscale address to work.
+
+A phone browser keeps its pairing per address: paired through the Wi-Fi
+address, it pairs once more to use the Tailscale address.
 
 ## Pair a device
 
@@ -155,4 +187,4 @@ on. Remove a device you no longer use or have lost.
 | "This code is not valid or has expired" | Show a new pairing code on the computer. |
 | "This device is no longer paired" | It was removed on the computer. Pair it again, or erase its data from that screen. |
 | Tailscale is "installed but not connected" | Open Tailscale on the computer and sign in, then **Check again**. |
-| The address changed | Your computer got a new address on the Wi-Fi. Open the new address on the device and pair again: a browser keeps the pairing per address. Tailscale addresses do not change. |
+| The address changed | Your computer got a new address on the Wi-Fi. The Android app picks it up by itself when it can still reach the computer another way (with **Both**, through Tailscale); otherwise pair again. In a browser, open the new address and pair again: a browser keeps the pairing per address. Tailscale addresses do not change. |

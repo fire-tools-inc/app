@@ -14,8 +14,9 @@ const off: MobileAccessState = {
 const lan = (overrides: Partial<MobileAccessState> = {}): MobileAccessState => ({
   ...off, enabled: true, listening: true, addresses: [LAN], ...overrides,
 });
+const TAILNET = 'http://100.101.102.103:47821';
 const tailscale = (overrides: Partial<TailscaleState> = {}): TailscaleState => ({
-  installed: true, running: true, dnsName: 'synthetic-desktop.example-tailnet.ts.net', serveUrl: null, funnel: false,
+  installed: true, running: true, dnsName: 'synthetic-desktop.example-tailnet.ts.net', ip: '100.101.102.103', serveUrl: null, funnel: false,
   commands: { start: 'tailscale serve --bg 47821', stop: 'tailscale serve --https=443 off' }, error: null, ...overrides,
 });
 const viaTailscale = (state: Partial<TailscaleState> = {}, overrides: Partial<MobileAccessState> = {}): MobileAccessState => {
@@ -149,6 +150,58 @@ describe('MobileAccessSection', () => {
 
     fireEvent.click(button('Check again'));
     await waitFor(() => expect(bridge.get).toHaveBeenCalledTimes(2));
+  });
+
+  it('offers Tailscale on top of Wi-Fi: both addresses, labelled, with the tailnet one first', async () => {
+    const { bridge } = installBridge(lan({ reach: 'both', tailscale: tailscale({ serveUrl: SERVE }), addresses: [SERVE, LAN] }), {
+      pair: vi.fn(async (opts: Parameters<Bridge['pair']>[0]) => lan({
+        reach: 'both', tailscale: tailscale({ serveUrl: SERVE }), addresses: [SERVE, LAN],
+        pairing: { access: opts.access, expiresAt: new Date(Date.now() + 600_000).toISOString() },
+        offer: { code: 'ABCD2345', links: [`${SERVE}/app/?pair=ABCD2345`, `${LAN}/app/?pair=ABCD2345`] },
+      })),
+    });
+    renderSection();
+    expect((await screen.findByRole('button', { name: 'Both' })).getAttribute('aria-pressed')).toBe('true');
+    expect(button('Tailscale').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText(/connect directly\. Devices signed in to your tailnet/)).toBeTruthy();
+    expect(screen.getByText(/not encrypted/)).toBeTruthy();
+    expect(screen.getByText(`Tailscale Serve forwards ${SERVE} to Fire Tools.`)).toBeTruthy();
+
+    const rows = screen.getAllByRole('listitem').map(item => item.textContent);
+    expect(rows[0]).toContain(SERVE);
+    expect(rows[0]).toContain('Tailscale');
+    expect(rows[1]).toContain(LAN);
+    expect(rows[1]).toContain('Wi-Fi');
+
+    fireEvent.click(button('Show pairing code'));
+    await waitFor(() => expect(bridge.pair).toHaveBeenCalled());
+    expect(await screen.findByText(`${SERVE}/app/?pair=ABCD2345`)).toBeTruthy();
+    fireEvent.click(button('192.168.1.20:47821'));
+    expect(screen.getByText(`${LAN}/app/?pair=ABCD2345`)).toBeTruthy();
+  });
+
+  it('pairs over the tailnet address before Tailscale Serve is set up', async () => {
+    installBridge(lan({ reach: 'both', tailscale: tailscale(), addresses: [TAILNET, LAN] }));
+    renderSection();
+    expect(await screen.findByText(`can already connect at ${TAILNET}. Tailscale encrypts`, { exact: false })).toBeTruthy();
+    expect(screen.getByText('tailscale serve --bg 47821').tagName).toBe('CODE');
+    expect(screen.getAllByRole('listitem')[0].textContent).toContain('Tailscale');
+    expect(button('Show pairing code').disabled).toBe(false);
+  });
+
+  it('keeps working on Wi-Fi when Tailscale is not available, and says what is missing', async () => {
+    installBridge(lan({ reach: 'both', tailscale: tailscale({ installed: false, running: false, ip: null }), addresses: [LAN] }));
+    renderSection();
+    expect(await screen.findByText(/Tailscale was not found/)).toBeTruthy();
+    expect(screen.queryByText(/can already connect at/)).toBeNull();
+    expect(button('Show pairing code').disabled).toBe(false);
+  });
+
+  it('switches between Wi-Fi, Tailscale and both', async () => {
+    const { bridge } = installBridge(lan());
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Both' }));
+    await waitFor(() => expect(bridge.set).toHaveBeenCalledWith({ reach: 'both' }));
   });
 
   it('guides the user when Tailscale is missing or stopped', async () => {

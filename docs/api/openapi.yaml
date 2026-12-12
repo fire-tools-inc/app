@@ -1939,10 +1939,63 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /device-proofs:
+    post:
+      tags: [Devices]
+      summary: Ask the desktop to prove it holds a device's pairing
+      description: |
+        Device listener only, no token. A paired device knows several
+        addresses for its desktop (`addresses` below) and some of them are
+        plain HTTP on a private range, where another network can have another
+        computer at the same address. Before it sends its token to an address
+        it has not used in this session, the device sends a fresh random
+        nonce here and checks the answer:
+
+        `proof = hex(HMAC-SHA256(key: SHA-256(token), message: "fire-tools-desktop-proof-v1\n" + deviceId + "\n" + nonce))`
+
+        Only the device, which holds the token, and the desktop, which stores
+        its SHA-256 hash, can compute it. The proof does not reveal the token.
+        It does not protect a plain HTTP connection from someone on the same
+        network: use a Tailscale address for that. Limited to 60 requests a
+        minute per address.
+      operationId: proveDesktopIdentity
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, nonce]
+              properties:
+                deviceId: { type: string, format: uuid }
+                nonce:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{22,128}$'
+                  description: At least 16 random bytes, base64url without padding. Never reuse one.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [proof]
+                properties:
+                  proof: { type: string, pattern: '^[0-9a-f]{64}$' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NetworkNotAllowed' }
+        '404':
+          description: '`device_unknown`: the device is not paired with this desktop, or was removed.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
   /device:
     get:
       tags: [Devices]
-      summary: The device this token belongs to
+      summary: The device this token belongs to, and where the desktop can be reached
       description: Device listener only.
       operationId: getDevice
       security: [{ bearerAuth: [] }]
@@ -1953,10 +2006,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [device, appVersion]
+                required: [device, appVersion, addresses]
                 properties:
                   device: { $ref: '#/components/schemas/Device' }
                   appVersion: { type: string, nullable: true }
+                  addresses: { $ref: '#/components/schemas/DesktopAddresses' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     delete:
       tags: [Devices]
@@ -2395,12 +2449,23 @@ components:
           description: '`read` devices can only send GET requests.'
     DevicePairing:
       type: object
-      required: [token, device]
+      required: [token, device, addresses]
       properties:
         token:
           type: string
           description: 'Device token to send as a bearer token. Returned once; store it securely.'
         device: { $ref: '#/components/schemas/Device' }
+        addresses: { $ref: '#/components/schemas/DesktopAddresses' }
+    DesktopAddresses:
+      type: array
+      description: >-
+        Origins this desktop can be reached at, best first: the Tailscale
+        address when there is one, then addresses on the local network. Empty
+        when the desktop cannot tell. A device keeps them to follow the desktop
+        from Wi-Fi to the tailnet and back, and checks `POST /device-proofs`
+        before it sends its token to one it has not used yet.
+      items: { type: string, format: uri }
+      example: ['https://desktop.example-tailnet.ts.net', 'http://192.168.1.20:47821']
 
     # -- Shared --------------------------------------------------------------
     Error:

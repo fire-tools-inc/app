@@ -79,6 +79,7 @@ describe('embedded server device listener', () => {
       authenticate: registry.authenticate,
       claimPairing: registry.claim,
       revokeDevice: registry.revoke,
+      proveIdentity: registry.prove,
     };
     const port = await freePort();
     expect(await server.openDeviceListener({ ...gateway, port })).toEqual({ port, host: '127.0.0.1' });

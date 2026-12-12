@@ -31,6 +31,32 @@ const errorMessage = (error: unknown): string => (error instanceof Error ? error
 const isValidPort = (port: number) => Number.isInteger(port) && port >= 1024 && port <= 65535;
 const groupCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
+const REACH_HELP = {
+  lan: 'settings.mobileAccess.reachLanHelp',
+  tailscale: 'settings.mobileAccess.reachTailscaleHelp',
+  both: 'settings.mobileAccess.reachBothHelp',
+} as const satisfies Record<MobileReach, string>;
+
+type AddressKind = 'tailscale' | 'https' | 'lan';
+const ADDRESS_KIND_LABEL = {
+  tailscale: 'settings.mobileAccess.addressKindTailscale',
+  https: 'settings.mobileAccess.addressKindHttps',
+  lan: 'settings.mobileAccess.addressKindLan',
+} as const satisfies Record<AddressKind, string>;
+
+/** How a device reaches an address: a tailnet name or address, another HTTPS proxy, or the local network. */
+function addressKind(address: string): AddressKind {
+  try {
+    const url = new URL(address);
+    const octets = url.hostname.split('.').map(Number);
+    const tailnetIp = octets.length === 4 && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127;
+    if (tailnetIp || url.hostname.endsWith('.ts.net')) return 'tailscale';
+    return url.protocol === 'https:' ? 'https' : 'lan';
+  } catch {
+    return 'lan';
+  }
+}
+
 /** Desktop-only switch that lets paired phones and tablets use this computer's data over Wi-Fi or Tailscale. */
 export function MobileAccessSection({ collapsed, onToggle, hidden, sectionKey }: MobileAccessSectionProps) {
   const { t, i18n } = useTranslation();
@@ -153,9 +179,15 @@ export function MobileAccessSection({ collapsed, onToggle, hidden, sectionKey }:
   const enabled = state?.enabled === true;
   const unavailable = state !== null && !state.available;
   const reach: MobileReach = state?.reach ?? 'lan';
+  const overLan = reach !== 'tailscale';
+  const overTailscale = reach !== 'lan';
   const addresses = state?.addresses ?? [];
   const devices = state?.devices ?? [];
   const tailscale = state?.tailscale ?? null;
+  // Without Tailscale Serve, a listener open to the local network also answers on the tailnet address.
+  const directAddress = overLan
+    ? addresses.find(address => address.startsWith('http://') && addressKind(address) === 'tailscale') ?? null
+    : null;
   const draftPort = Number(portDraft);
   const portValid = portDraft.trim() !== '' && isValidPort(draftPort);
   const portChanged = portValid && draftPort !== state?.port;
@@ -237,10 +269,17 @@ export function MobileAccessSection({ collapsed, onToggle, hidden, sectionKey }:
                   >
                     <MaterialIcon name="vpn_lock" size="small" /> {t('settings.mobileAccess.reachTailscale')}
                   </button>
+                  <button
+                    type="button"
+                    className={`toggle-btn ${reach === 'both' ? 'active' : ''}`}
+                    aria-pressed={reach === 'both'}
+                    disabled={busy}
+                    onClick={() => void run(() => mobileAccess.set({ reach: 'both' }), 'mobile-reach-both')}
+                  >
+                    <MaterialIcon name="hub" size="small" /> {t('settings.mobileAccess.reachBoth')}
+                  </button>
                 </div>
-                <span className="setting-help">
-                  {reach === 'lan' ? t('settings.mobileAccess.reachLanHelp') : t('settings.mobileAccess.reachTailscaleHelp')}
-                </span>
+                <span className="setting-help">{t(REACH_HELP[reach])}</span>
               </div>
 
               {state?.portError && (
@@ -251,16 +290,16 @@ export function MobileAccessSection({ collapsed, onToggle, hidden, sectionKey }:
                 </p>
               )}
 
-              {reach === 'lan' && (
+              {overLan && (
                 <>
                   <p className="callout callout--warning">{t('settings.mobileAccess.lanWarning')}</p>
-                  {state?.listening && addresses.length === 0 && (
+                  {state?.listening && !addresses.some(address => addressKind(address) === 'lan') && (
                     <p className="callout callout--info" role="status">{t('settings.mobileAccess.noLanAddress')}</p>
                   )}
                 </>
               )}
 
-              {reach === 'tailscale' && tailscale && (
+              {overTailscale && tailscale && (
                 <div className="setting-item mobile-access-tailscale">
                   <span className="setting-label">{t('settings.mobileAccess.tailscaleLabel')}</span>
                   {!tailscale.installed && (
@@ -288,6 +327,11 @@ export function MobileAccessSection({ collapsed, onToggle, hidden, sectionKey }:
                   )}
                   {tailscale.running && !tailscale.serveUrl && (
                     <>
+                      {directAddress && (
+                        <p className="callout callout--info" role="status">
+                          {t('settings.mobileAccess.tailscaleDirect', { address: directAddress })}
+                        </p>
+                      )}
                       <p className="setting-help">
                         {tailscale.commands.start
                           ? t('settings.mobileAccess.tailscaleRun')
@@ -318,7 +362,7 @@ export function MobileAccessSection({ collapsed, onToggle, hidden, sectionKey }:
                 </div>
               )}
 
-              {reach === 'tailscale' && (
+              {overTailscale && (
                 <div className="setting-item">
                   <label htmlFor="mobile-access-url">{t('settings.mobileAccess.addressOverrideLabel')}</label>
                   <div className="api-access-port">
@@ -351,6 +395,7 @@ export function MobileAccessSection({ collapsed, onToggle, hidden, sectionKey }:
                     {addresses.map(address => (
                       <li key={address}>
                         <code className="api-access-value">{address}</code>
+                        <span className="badge badge--neutral">{t(ADDRESS_KIND_LABEL[addressKind(address)])}</span>
                         <button type="button" className="btn btn--ghost" onClick={() => void copy(address, address)} aria-label={t('settings.mobileAccess.copyAddress', { address })}>
                           <MaterialIcon name={copied === address ? 'check' : 'content_copy'} size="small" />
                         </button>
