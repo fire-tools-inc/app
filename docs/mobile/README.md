@@ -75,8 +75,16 @@ needs no backend of its own:
    code.
 2. **Pair.** `POST /api/v1/device-pairings/claim` with
    `{ "code": "<CODE>", "deviceName": "<name>" }` returns
-   `{ "token": "...", "device": { "id", "name", "access" } }` once. Store the
-   token with `flutter_secure_storage`, never in plain preferences.
+   `{ "token": "...", "device": { "id", "name", "access" }, "addresses": [...] }`
+   once. Store the token with `flutter_secure_storage`, never in plain
+   preferences. `addresses` lists every origin of the desktop, best first;
+   `GET /device` returns the current list later.
+   **Follow the desktop.** Keep the addresses and move to another one when the
+   current one stops answering. Never send the token to an address that was
+   not checked in this session: private addresses are reused on other
+   networks. Ask `POST /device-proofs` first, as
+   [the local API page](../engineering/local-api.md#following-the-desktop-between-networks)
+   describes.
 3. **Call the API** with `Authorization: Bearer <token>`: `GET /sync/status`,
    `GET|PATCH|PUT /state/{domain}` and the granular routes, exactly as in
    `openapi.yaml`.
@@ -104,7 +112,8 @@ Tailscale connection, not as an unencrypted one.
 
 Error codes specific to this listener: `pairing_invalid`, `pairing_locked`,
 `device_limit_reached`, `rate_limited`, `read_only_device`, `desktop_only`,
-`network_not_allowed`, `backup_failed`, `backup_unavailable`.
+`network_not_allowed`, `backup_failed`, `backup_unavailable`,
+`device_unknown`.
 
 ## Why Flutter instead of a webview wrapper
 

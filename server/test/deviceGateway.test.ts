@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { createHash, createHmac } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,6 +33,7 @@ const setup = async (overrides: Partial<DeviceGatewayOptions> = {}) => {
     authenticate: registry.authenticate,
     claimPairing: registry.claim,
     revokeDevice: registry.revoke,
+    proveIdentity: registry.prove,
     onDevicesChanged: () => { changes += 1; },
     clientDir,
     appVersion: '0.0.0-test',
@@ -66,7 +68,7 @@ describe('device gateway pairing', () => {
     expect(again.status).toBe(401);
 
     const me = await request(gateway).get('/api/v1/device').set(bearer(claimed.body.token));
-    expect(me.body).toEqual({ device: claimed.body.device, appVersion: '0.0.0-test' });
+    expect(me.body).toEqual({ device: claimed.body.device, appVersion: '0.0.0-test', addresses: [] });
   });
 
   it('validates the claim body and locks a code after repeated guesses', async () => {
@@ -186,6 +188,72 @@ describe('device gateway API access', () => {
     const preflight = await request(gateway).options('/api/v1/state/netWorth')
       .set('Origin', 'http://localhost:5173').set('Access-Control-Request-Method', 'PATCH');
     expect(preflight.status).toBe(204);
+  });
+});
+
+describe('device gateway addresses and identity proof', () => {
+  const ADDRESSES = ['https://synthetic-desktop.example-tailnet.ts.net', 'http://192.168.1.20:47821'];
+  const NONCE = 'c3ludGhldGljLW5vbmNlLTAwMDE';
+
+  it('tells a device every address of the desktop when it pairs and when it asks', async () => {
+    let addresses = ADDRESSES;
+    const { gateway, registry } = await setup({ addresses: () => addresses });
+    const { code } = registry.startPairing('full');
+    const claimed = await request(gateway).post('/api/v1/device-pairings/claim').send({ code });
+    expect(claimed.body.addresses).toEqual(ADDRESSES);
+
+    addresses = [ADDRESSES[1]];
+    const me = await request(gateway).get('/api/v1/device').set(bearer(claimed.body.token));
+    expect(me.body.addresses).toEqual([ADDRESSES[1]]);
+    expect(me.headers['cache-control']).toBe('no-store');
+    expect((await request(gateway).get('/api/v1/device')).status).toBe(401);
+  });
+
+  it('lists no address when none is known and still pairs when they cannot be read', async () => {
+    const plain = await setup();
+    expect((await plain.pair('full') as unknown as { addresses: string[] }).addresses).toEqual([]);
+
+    const failing = await setup({ addresses: () => Promise.reject(new Error('synthetic failure')) });
+    const paired = await failing.pair('full') as unknown as { token: string; addresses: string[] };
+    expect(paired.addresses).toEqual([]);
+    expect((await request(failing.gateway).get('/api/v1/device').set(bearer(paired.token))).body.addresses).toEqual([]);
+    expectDiagnostic('error', 'The addresses of this desktop could not be read for a device.', 2);
+  });
+
+  it('proves to a paired device that it is its desktop, without a token', async () => {
+    const { gateway, pair } = await setup();
+    const { token, device } = await pair('read');
+    const response = await request(gateway).post('/api/v1/device-proofs').send({ deviceId: device.id, nonce: NONCE });
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual({
+      proof: createHmac('sha256', createHash('sha256').update(token, 'utf8').digest())
+        .update(`fire-tools-desktop-proof-v1\n${device.id}\n${NONCE}`, 'utf8').digest('hex'),
+    });
+  });
+
+  it('answers device_unknown for a device it does not know and refuses malformed requests', async () => {
+    const { gateway, pair, registry } = await setup();
+    const { device } = await pair('full');
+    registry.revoke(device.id);
+    const removed = await request(gateway).post('/api/v1/device-proofs').send({ deviceId: device.id, nonce: NONCE });
+    expect(removed.status).toBe(404);
+    expect(removed.body.error.code).toBe('device_unknown');
+
+    for (const body of [{}, { deviceId: 'not-a-uuid', nonce: NONCE }, { deviceId: device.id, nonce: 'short' }, { deviceId: device.id, nonce: `${NONCE} ` }]) {
+      expect((await request(gateway).post('/api/v1/device-proofs').send(body)).status).toBe(400);
+    }
+  });
+
+  it('rate limits proof requests', async () => {
+    const { gateway } = await setup();
+    const body = { deviceId: '00000000-0000-4000-8000-000000000000', nonce: NONCE };
+    let limited = 0;
+    for (let i = 0; i < 65; i += 1) {
+      const response = await request(gateway).post('/api/v1/device-proofs').send(body);
+      if (response.status === 429) limited += 1;
+    }
+    expect(limited).toBe(5);
   });
 });
 

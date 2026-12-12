@@ -183,7 +183,7 @@ describe('MobileAccessSection', () => {
   it('pairs over the tailnet address before Tailscale Serve is set up', async () => {
     installBridge(lan({ reach: 'both', tailscale: tailscale(), addresses: [TAILNET, LAN] }));
     renderSection();
-    expect(await screen.findByText(new RegExp(`can already connect at ${TAILNET.replace(/\./g, '\\.')}\\. Tailscale encrypts`))).toBeTruthy();
+    expect(await screen.findByText(`can already connect at ${TAILNET}. Tailscale encrypts`, { exact: false })).toBeTruthy();
     expect(screen.getByText('tailscale serve --bg 47821').tagName).toBe('CODE');
     expect(screen.getAllByRole('listitem')[0].textContent).toContain('Tailscale');
     expect(button('Show pairing code').disabled).toBe(false);

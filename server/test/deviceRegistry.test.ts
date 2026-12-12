@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { createHash, createHmac } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -90,6 +91,34 @@ describe('device registry pairing', () => {
     expect(registry.claim(offer.code, 'One too many')).toEqual({ ok: false, reason: 'limit' });
     expect(registry.revoke(registry.list()[0].id)).toBe(true);
     expect(registry.claim(offer.code, 'Fits now').ok).toBe(true);
+  });
+});
+
+describe('device registry identity proof', () => {
+  const expected = (token: string, deviceId: string, nonce: string): string =>
+    createHmac('sha256', createHash('sha256').update(token, 'utf8').digest())
+      .update(`fire-tools-desktop-proof-v1\n${deviceId}\n${nonce}`, 'utf8').digest('hex');
+
+  it('proves it holds the pairing to the device that owns it, per nonce', () => {
+    const { registry, open } = setup();
+    const claimed = registry.claim(registry.startPairing('full').code, 'Phone');
+    if (!claimed.ok) throw new Error('claim failed');
+    const { token, device } = claimed;
+
+    expect(registry.prove(device.id, 'synthetic-nonce-one')).toBe(expected(token, device.id, 'synthetic-nonce-one'));
+    expect(registry.prove(device.id, 'synthetic-nonce-two')).not.toBe(registry.prove(device.id, 'synthetic-nonce-one'));
+    expect(open().prove(device.id, 'synthetic-nonce-one')).toBe(expected(token, device.id, 'synthetic-nonce-one'));
+    // Proving is not a connection of the device.
+    expect(registry.list()[0].lastSeenAt).toBeNull();
+  });
+
+  it('has no proof for a device it does not know, or one it removed', () => {
+    const { registry } = setup();
+    expect(registry.prove('00000000-0000-4000-8000-000000000000', 'synthetic-nonce')).toBeNull();
+    const claimed = registry.claim(registry.startPairing('read').code, 'Phone');
+    if (!claimed.ok) throw new Error('claim failed');
+    registry.revoke(claimed.device.id);
+    expect(registry.prove(claimed.device.id, 'synthetic-nonce')).toBeNull();
   });
 });
 

@@ -11,6 +11,45 @@ const mobileAccess = require('../../electron/mobileAccess.cjs');
 
 const HOST = 'synthetic-desktop.example-tailnet.ts.net';
 
+describe('addresses told to paired devices', () => {
+  it('reads them once per minute, however many devices ask', async () => {
+    let clock = 0;
+    let reads = 0;
+    const cache = mobileAccess.createAddressCache({
+      now: () => clock,
+      load: async () => {
+        reads += 1;
+        return [`http://192.168.1.${reads}:47821`];
+      },
+    });
+    const [first, second] = await Promise.all([cache.get(), cache.get()]);
+    expect(first).toEqual(['http://192.168.1.1:47821']);
+    expect(second).toEqual(first);
+    clock = 59_999;
+    expect(await cache.get()).toEqual(first);
+    expect(reads).toBe(1);
+    clock = 60_000;
+    expect(await cache.get()).toEqual(['http://192.168.1.2:47821']);
+  });
+
+  it('takes what the settings screen just read, forgets on close and reads again after a failure', async () => {
+    let fail = true;
+    const cache = mobileAccess.createAddressCache({
+      now: () => 0,
+      load: async () => {
+        if (fail) throw new Error('synthetic failure');
+        return ['http://192.168.1.20:47821'];
+      },
+    });
+    cache.set(['https://synthetic-desktop.example-tailnet.ts.net']);
+    expect(await cache.get()).toEqual(['https://synthetic-desktop.example-tailnet.ts.net']);
+    cache.clear();
+    await expect(cache.get()).rejects.toThrow('synthetic failure');
+    fail = false;
+    expect(await cache.get()).toEqual(['http://192.168.1.20:47821']);
+  });
+});
+
 describe('electron/mobileAccess.cjs preferences', () => {
   let userDataDir: string;
 

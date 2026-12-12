@@ -448,8 +448,14 @@ function notifyMobileAccessChanged() {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fire-tools:mobile-access-changed');
 }
 
+// What paired devices are told when they ask where this desktop can be reached.
+const phoneAddresses = mobileAccess.createAddressCache({
+  load: async () => (await mobileAccessState(mobileAccess.readPrefs(app.getPath('userData')))).addresses,
+});
+
 async function closeDeviceListener() {
   deviceListener = { port: null, host: null, error: null };
+  phoneAddresses.clear();
   if (embeddedServer) await embeddedServer.closeDeviceListener();
 }
 
@@ -459,6 +465,11 @@ async function mobileAccessState(prefs, { detect = true } = {}) {
     ? await mobileAccess.readTailscale({ port: prefs.port })
     : null;
   if (tailscale && tailscale.error) logWarn('[fire-tools] Tailscale could not be read:', tailscale.error);
+  const addresses = listening
+    ? mobileAccess.phoneOrigins({ reach: prefs.reach, port: prefs.port, publicUrl: prefs.publicUrl, tailscale })
+    : [];
+  // Without detection the Tailscale addresses are unknown: keep what devices were last told.
+  if (detect) phoneAddresses.set(addresses);
   return {
     ok: true,
     enabled: prefs.enabled,
@@ -469,7 +480,7 @@ async function mobileAccessState(prefs, { detect = true } = {}) {
     listening,
     portError: deviceListener.error,
     publicUrl: prefs.publicUrl,
-    addresses: listening ? mobileAccess.phoneOrigins({ reach: prefs.reach, port: prefs.port, publicUrl: prefs.publicUrl, tailscale }) : [],
+    addresses,
     tailscale,
     devices: deviceRegistry ? deviceRegistry.list() : [],
     pairing: deviceRegistry && listening ? deviceRegistry.activePairing() : null,
@@ -497,6 +508,8 @@ async function applyMobileAccess(options) {
           authenticate: (token) => deviceRegistry.authenticate(token),
           claimPairing: (code, name) => deviceRegistry.claim(code, name),
           revokeDevice: (id) => deviceRegistry.revoke(id),
+          proveIdentity: (deviceId, nonce) => deviceRegistry.prove(deviceId, nonce),
+          addresses: () => phoneAddresses.get(),
           onDevicesChanged: notifyMobileAccessChanged,
           createBackup: () => createDatabaseBackup().then(() => ({ ok: true }), (err) => {
             logError('[fire-tools] backup requested by a paired device failed:', err);

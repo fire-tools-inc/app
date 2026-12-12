@@ -95,8 +95,14 @@ What applies to Wi-Fi still applies here: the port is open on your local
 network and that part is not encrypted. Choose **Tailscale** alone if nothing
 should be reachable from the local network.
 
-A device keeps its pairing per address. A phone browser paired through the
-Wi-Fi address pairs once more to use the Tailscale address.
+The Android app follows the computer by itself: it learns every address when it
+pairs, uses Wi-Fi or Tailscale depending on which one answers, and switches
+when you leave home or come back. Before it uses an address it checks that the
+computer behind it is the one it was paired with. Tailscale must be connected
+on the phone for the Tailscale address to work.
+
+A phone browser keeps its pairing per address: paired through the Wi-Fi
+address, it pairs once more to use the Tailscale address.
 
 ## Pair a device
 
@@ -181,4 +187,4 @@ on. Remove a device you no longer use or have lost.
 | "This code is not valid or has expired" | Show a new pairing code on the computer. |
 | "This device is no longer paired" | It was removed on the computer. Pair it again, or erase its data from that screen. |
 | Tailscale is "installed but not connected" | Open Tailscale on the computer and sign in, then **Check again**. |
-| The address changed | Your computer got a new address on the Wi-Fi. Open the new address on the device and pair again: a browser keeps the pairing per address. Tailscale addresses do not change. |
+| The address changed | Your computer got a new address on the Wi-Fi. The Android app picks it up by itself when it can still reach the computer another way (with **Both**, through Tailscale); otherwise pair again. In a browser, open the new address and pair again: a browser keeps the pairing per address. Tailscale addresses do not change. |

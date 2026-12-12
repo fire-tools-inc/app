@@ -277,9 +277,41 @@ function pairingLink(origin, code) {
   return `${origin}/app/?pair=${encodeURIComponent(code)}`;
 }
 
+/**
+ * Remembers the addresses phones are told about for a short while, so a device
+ * asking for them does not run the Tailscale CLI on every request.
+ */
+function createAddressCache({ load, ttlMs = 60_000, now = Date.now }) {
+  let addresses = [];
+  let readAt = null;
+  let pending = null;
+  const set = (next) => {
+    addresses = [...next];
+    readAt = now();
+  };
+  return {
+    set,
+    clear() {
+      addresses = [];
+      readAt = null;
+    },
+    get() {
+      if (readAt !== null && now() - readAt < ttlMs) return Promise.resolve([...addresses]);
+      if (!pending) {
+        pending = Promise.resolve().then(load).then((next) => {
+          set(next);
+          return [...addresses];
+        }).finally(() => { pending = null; });
+      }
+      return pending;
+    },
+  };
+}
+
 module.exports = {
   DEFAULT_PORT,
   DEVICES_FILE,
+  createAddressCache,
   REACHES,
   devicesPath,
   findTailscale,
