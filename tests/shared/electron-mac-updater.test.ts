@@ -318,6 +318,7 @@ describe('macOS bundle installation', () => {
       const {startInstaller} = require(process.argv[1]);
       (async () => {
         const helper = await startInstaller(JSON.parse(process.argv[2]), process.argv[3]);
+        helper.ref(); // startInstaller unrefs the helper; keep this process alive until it exits.
         const [code] = helper.exitCode === null ? await once(helper, 'exit') : [helper.exitCode];
         if (code !== 0) throw new Error(await fs.readFile(process.argv[3] + '/mac-update-install.log', 'utf8'));
       })().catch(error => { console.error(error); process.exitCode = 1; });
