@@ -103,6 +103,7 @@
     "minimatch": "11.0.10",
     "global-agent": "4.1.3",
     "js-yaml": "4.3.2",
+    "semver@^7": "7.8.6",
     "electron-updater": {
       "lodash.isequal": "npm:fast-deep-equal@3.1.3"
     },
