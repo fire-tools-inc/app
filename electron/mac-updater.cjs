@@ -13,6 +13,12 @@ class MacUpdater extends AppUpdater {
     this.installing = false;
   }
 
+  // electron-builder only writes app-update.yml for dmg/zip targets, so `--dir`
+  // builds lack it. The feed is fixed above; downloads only need the cache name.
+  async loadUpdateConfig() {
+    return { updaterCacheDirName: 'fire-tools-updater' };
+  }
+
   async doDownloadUpdate(downloadUpdateOptions) {
     this.downloaded = null;
     const { info, provider } = downloadUpdateOptions.updateInfoAndProvider;
