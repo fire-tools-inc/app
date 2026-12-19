@@ -43,6 +43,8 @@ on reload and ignores `settings.updater.*`.
 - **`electron/mac-updater.cjs`** extends the exported `AppUpdater` class:
   reuses its public GitHub provider, version checks, download cache, progress
   and SHA-512 validation, and selects the ZIP matching the running architecture.
+  It does not read the bundled `app-update.yml`, which electron-builder omits
+  from `--dir` builds.
 - **`electron/mac-install.cjs`** verifies and stages the macOS bundle, then runs
   a standalone helper outside the installed app to replace it after shutdown.
 - **`electron/backup.cjs`** is a pure-Node module (no Electron imports) so

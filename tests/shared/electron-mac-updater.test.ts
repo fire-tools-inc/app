@@ -75,13 +75,11 @@ async function createTestUpdater(root: string) {
   const { MacUpdater } = require('../../electron/mac-updater.cjs') as {
     MacUpdater: new (app: AppAdapter) => TestMacUpdater;
   };
-  const appUpdateConfigPath = join(root, 'app-update.yml');
-  await writeFile(appUpdateConfigPath, 'updaterCacheDirName: fire-tools-updater-test\n');
   const app: AppAdapter = {
     name: 'Fire Tools',
     version: '1.0.0',
     isPackaged: true,
-    appUpdateConfigPath,
+    appUpdateConfigPath: join(root, 'missing', 'app-update.yml'),
     userDataPath: root,
     baseCachePath: root,
     whenReady: async () => {},
@@ -191,7 +189,7 @@ describe('macOS bundle installation', () => {
     }
   });
 
-  it('downloads the matching architecture from the public GitHub release with its checksum', async () => {
+  it('downloads the matching verified release when the bundle has no app-update.yml', async () => {
     const { updater, download, payload } = await createTestUpdater(root);
     const events: UpdateInfo[] = [];
     updater.on('update-downloaded', event => events.push(event));
@@ -202,6 +200,7 @@ describe('macOS bundle installation', () => {
     expect(download.mock.calls[0][0].href)
       .toBe(`https://github.com/fire-tools-inc/app/releases/download/v1.0.1/Fire.Tools-1.0.1-${process.arch}-mac.zip`);
     expect(await readFile(downloaded)).toEqual(payload);
+    expect(downloaded.startsWith(join(root, 'fire-tools-updater'))).toBe(true);
     expect(events.map(event => event.version)).toEqual(['1.0.1']);
     expect(updater.autoInstallOnAppQuit).toBe(false);
   });
