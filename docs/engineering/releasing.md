@@ -123,6 +123,18 @@ the PRs/commits since the previous tag, via the GitHub API) followed by the
 macOS/Windows install instructions — see the `Build release notes` step in
 [`release.yml`](../../.github/workflows/release.yml).
 
+## Homebrew cask
+
+Stable releases are also published as the `fire-tools` cask in
+[`mbianchidev/homebrew-tap`](https://github.com/mbianchidev/homebrew-tap/blob/main/docs/fire-tools.md).
+The tap's hourly updater reads the latest GitHub Release, verifies both macOS
+DMGs against `latest-mac.yml` and opens the version bump there. This repository
+holds no tap credentials and must not push to the tap.
+
+Keep the `Fire.Tools-<version>-<arch>-mac.dmg` names, both architectures and the
+DMG entries in `latest-mac.yml`. Changing them needs a matching change to the
+tap's package registry.
+
 ## Failed runs and protected branches
 
 The script stops with a nonzero exit on a failed install, audit, test, build,

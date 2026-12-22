@@ -95,7 +95,17 @@ native-module or startup failures.
 
 ### Install on macOS
 
-Open the DMG or extract the ZIP, then move **Fire Tools.app** into
+With [Homebrew](https://brew.sh) on macOS 13 or later:
+
+```sh
+brew install --cask mbianchidev/tap/fire-tools
+```
+
+The [cask guide](https://github.com/mbianchidev/homebrew-tap/blob/main/docs/fire-tools.md)
+covers first launch, upgrades and removal. New releases reach the tap after its
+hourly check.
+
+Or install manually: open the DMG or extract the ZIP, then move **Fire Tools.app** into
 **Applications** before opening it.
 
 If macOS Gatekeeper blocks the app, first verify that your download came from

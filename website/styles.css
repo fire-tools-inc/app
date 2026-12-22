@@ -291,6 +291,8 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 1.5rem; }
 
 .macos-install { margin-top: 2.5rem; max-width: 820px; }
 .macos-install h3 { font-size: 1.1rem; font-weight: 600; }
+.macos-install pre + h3 { margin-top: 1.75rem; }
+.macos-install h3 + pre { margin-top: 0.75rem; }
 .macos-install p { color: var(--muted); margin: 0.75rem 0; }
 .macos-install pre {
   overflow-x: auto;
