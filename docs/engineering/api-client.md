@@ -5,8 +5,8 @@ contract. The same contract drives the official client and any client you
 choose to build.
 
 - **Source**: [`docs/api/openapi.yaml`](https://github.com/fire-tools-inc/app/blob/main/docs/api/openapi.yaml)
-- **Live viewer**: <https://fire-tools-inc.synctune.it/api/>
-- **Raw spec**: <https://fire-tools-inc.synctune.it/api/openapi.yaml>
+- **Live viewer**: <https://fire-tools.synctune.it/api/>
+- **Raw spec**: <https://fire-tools.synctune.it/api/openapi.yaml>
 
 ## Lint the spec
 

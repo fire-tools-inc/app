@@ -27,7 +27,7 @@ Run `npm run build` before opening a Pages deploy PR. The generated
 
 ## Custom domain
 
-The site is served at <https://fire-tools-inc.synctune.it/>. The `homepage`
+The site is served at <https://fire-tools.synctune.it/>. The `homepage`
 field in `package.json` is the single source of truth for the public site URL:
 
 - `vite.config.ts` derives the production base path (`<site path>demo/`, so
@@ -45,10 +45,10 @@ URL. A `homepage` that is not an `https://` URL fails the build.
 
 The domain itself is configured outside the build:
 
-- DNS: a `CNAME` record `fire-tools-inc.synctune.it` ->
+- DNS: a `CNAME` record `fire-tools.synctune.it` ->
   `fire-tools-inc.github.io.` in the `synctune.it` zone.
 - Repository **Settings -> Pages -> Custom domain** (or
-  `gh api repos/fire-tools-inc/app/pages -X PUT -f cname=fire-tools-inc.synctune.it`),
+  `gh api repos/fire-tools-inc/app/pages -X PUT -f cname=fire-tools.synctune.it`),
   then **Enforce HTTPS** once the certificate is issued. A `CNAME` file in the
   artifact is ignored for workflow deployments, so none is shipped.
 

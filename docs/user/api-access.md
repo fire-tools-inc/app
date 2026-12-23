@@ -68,7 +68,7 @@ print(json.load(urllib.request.urlopen(req)))
 
 The connection file lives in `%APPDATA%\Fire Tools\` on Windows and
 `~/.config/Fire Tools/` on Linux. Every route, request and response is in the
-[API reference](https://fire-tools-inc.synctune.it/api/); the
+[API reference](https://fire-tools.synctune.it/api/); the
 [engineering guide](../engineering/local-api.md) explains how changes sync.
 
 Import a CSV file of expenses (see [CSV import](./csv-import.md) for the
@@ -93,7 +93,7 @@ questions. It installs Fire Tools when needed, installs the skill, and
 imports the data you point it to:
 
 ```text
-Read https://fire-tools-inc.synctune.it/llms.txt and follow its setup steps:
+Read https://fire-tools.synctune.it/llms.txt and follow its setup steps:
 install Fire Tools on this computer if it is missing, install the
 using-fire-tools skill, and connect to the app. Tell me first where my data
 goes. Then import my finances from <folder, files or sources you can use>,
@@ -110,7 +110,7 @@ For GitHub Copilot CLI and other agents that read `~/.agents/skills` (use
 
 ```sh
 dir="$HOME/.agents/skills/using-fire-tools"
-base="https://fire-tools-inc.synctune.it/agents/using-fire-tools"
+base="https://fire-tools.synctune.it/agents/using-fire-tools"
 mkdir -p "$dir/scripts" "$dir/references"
 for f in SKILL.md scripts/fire-tools-api.mjs references/api.md references/data-model.md references/import.md references/install.md; do
   curl -fsSL "$base/$f" -o "$dir/$f"

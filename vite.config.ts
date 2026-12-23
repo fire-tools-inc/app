@@ -108,7 +108,7 @@ const resolveGitHubSlug = (): { owner: string; repo: string } | null => {
 }
 
 const GITHUB_SLUG = resolveGitHubSlug()
-// Public website root, e.g. https://fire-tools-inc.synctune.it/. package.json
+// Public website root, e.g. https://fire-tools.synctune.it/. package.json
 // "homepage" (custom domain) wins; otherwise the GitHub Pages project site
 // https://<owner>.github.io/<repo>/. See electron/siteUrls.cjs.
 const APP_SITE_URL = resolveSiteUrl(
