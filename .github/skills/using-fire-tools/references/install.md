@@ -70,7 +70,7 @@ CLI and others):
 
 ```sh
 dir="$HOME/.agents/skills/using-fire-tools"
-base="https://fire-tools-inc.synctune.it/agents/using-fire-tools"
+base="https://fire-tools.synctune.it/agents/using-fire-tools"
 mkdir -p "$dir/scripts" "$dir/references"
 for f in SKILL.md scripts/fire-tools-api.mjs references/api.md references/data-model.md references/import.md references/install.md; do
   curl -fsSL "$base/$f" -o "$dir/$f"

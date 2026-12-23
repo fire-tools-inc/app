@@ -14,8 +14,8 @@ under `dist/demo/`. GitHub Pages serves it on the custom domain set in
 [GitHub Pages deploy](../docs/engineering/github-pages.md#custom-domain)).
 The live URLs are:
 
-- `https://fire-tools-inc.synctune.it/`: this landing page
-- `https://fire-tools-inc.synctune.it/demo/`: the read-only demo app
+- `https://fire-tools.synctune.it/`: this landing page
+- `https://fire-tools.synctune.it/demo/`: the read-only demo app
 
 ## Screenshots
 
