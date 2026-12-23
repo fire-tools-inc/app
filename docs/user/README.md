@@ -37,6 +37,26 @@ walkthrough and a screenshot so you can see exactly what to expect.
   with sample data (nothing you type is saved) — install the desktop app or
   self-host to keep your own data.
 
+### macOS with Homebrew
+
+```sh
+brew install --cask mbianchidev/tap/fire-tools
+```
+
+This needs macOS 13 or later and picks the Apple Silicon or Intel build for you.
+macOS still blocks the first launch, as described [below](#macos-gatekeeper).
+
+Homebrew does not back up your data. Before upgrading, use **Create backup now**
+in Settings and quit Fire Tools:
+
+```sh
+brew upgrade --cask --greedy mbianchidev/tap/fire-tools
+```
+
+To let Homebrew manage versions, turn on **Notify only (do not download)** in
+Settings. Uninstalling the cask keeps your financial data. See the
+[cask guide](https://github.com/mbianchidev/homebrew-tap/blob/main/docs/fire-tools.md).
+
 ### macOS Gatekeeper
 
 Download the macOS DMG or ZIP from the
