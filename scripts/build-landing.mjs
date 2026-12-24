@@ -48,6 +48,16 @@ try {
   console.error(`[build-landing] warning: could not write SPA 404 fallback: ${err.message}`);
 }
 
+// GitHub Pages only honours a 404.html at the site root, so the policy pages
+// linked from the landing footer need files of their own.
+for (const route of ['privacy-policy', 'cookie-policy']) {
+  try {
+    await copyFile(spaIndex, resolve(outRoot, 'demo', `${route}.html`));
+  } catch (err) {
+    console.error(`[build-landing] warning: could not write demo/${route}.html: ${err.message}`);
+  }
+}
+
 await mkdir(apiDest, { recursive: true });
 await copyFile(openapiSrc, resolve(apiDest, 'openapi.yaml'));
 
