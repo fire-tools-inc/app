@@ -6,6 +6,11 @@ name: Auto bump patch version
 on:
   push:
     branches: [main]
+    # The import prompts are compiled into the app; other Markdown ships no release.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'docs/user/*-import-agent-prompt.md'
 
 permissions:
   contents: write
