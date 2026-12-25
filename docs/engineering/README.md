@@ -208,6 +208,12 @@ obsolete work for the same pull request. Each `main` push has its own
 concurrency group, so integration validation is not canceled by a later push.
 Deployment, version preparation and release concurrency are unchanged.
 
+The [CodeQL workflow](../../.github/workflows/codeql.yml) scans pull requests,
+pushes to `main` and a weekly schedule, and skips changes that touch only
+Markdown. It replaces GitHub's default setup, which cannot filter by path; keep
+the default setup off, because GitHub rejects this workflow's results while it
+is on.
+
 The existing path filters select page-specific tests unless shared inputs
 require the full renderer suite. Only changed pages enter the test matrix;
 docs-only and backend-only changes do not allocate empty page-test runners.
