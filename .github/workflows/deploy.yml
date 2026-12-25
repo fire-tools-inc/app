@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    # The site publishes these docs; other Markdown changes nothing on it.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'docs/user/**'
+      - 'docs/engineering/**'
   workflow_dispatch:
     inputs:
       build_only:

@@ -35,7 +35,9 @@ If the tag and `package.json` disagree, the `verify` job fails with:
 ## Automatic releases
 
 [`.github/workflows/version-bump.yml`](../../.github/workflows/version-bump.yml)
-handles pushes to `main`:
+handles pushes to `main`, except those that change only Markdown. The import
+prompts in `docs/user/*-import-agent-prompt.md` still release, because the app
+bundles them:
 
 - If the push explicitly changes the package version, that version is tagged
   without another increment. This includes selecting `2.4.1` after unpublished
