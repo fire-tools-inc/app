@@ -18,6 +18,7 @@
     "build:electron": "tsc && vite build --mode electron && npm ci --prefix server && npm --prefix server run build && node scripts/ensure-native-modules.mjs && node scripts/gen-build-meta.mjs",
     "build:landing": "node scripts/build-landing.mjs",
     "build:docs": "node scripts/build-docs.mjs",
+    "check:website": "node scripts/check-website.mjs",
     "docs:screenshots": "node scripts/take-screenshots.mjs",
     "preview": "vite preview",
     "pretest": "node scripts/ensure-sqlite-for-node.cjs",
