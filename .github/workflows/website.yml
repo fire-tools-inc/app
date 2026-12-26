@@ -1,0 +1,42 @@
+name: Website
+
+# Checks pull requests that change the landing page. deploy.yml publishes it from main.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - '!website/**/*.md'
+      - 'scripts/build-landing.mjs'
+      - 'scripts/build-docs.mjs'
+      - 'scripts/check-website.mjs'
+      - '.github/workflows/website.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build and check website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PAGES_OUT_DIR: .dev-pages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Build landing page and docs
+        run: npm run build:landing && npm run build:docs
+      - name: Check links and assets
+        run: npm run check:website

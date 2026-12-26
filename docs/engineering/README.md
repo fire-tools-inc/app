@@ -210,9 +210,17 @@ Deployment, version preparation and release concurrency are unchanged.
 
 The [CodeQL workflow](../../.github/workflows/codeql.yml) scans pull requests,
 pushes to `main` and a weekly schedule, and skips changes that touch only
-Markdown. It replaces GitHub's default setup, which cannot filter by path; keep
+Markdown or `website/`. It replaces GitHub's default setup, which cannot filter by path; keep
 the default setup off, because GitHub rejects this workflow's results while it
 is on.
+
+The [Website workflow](../../.github/workflows/website.yml) checks pull requests
+that touch `website/` or the scripts that build the site: it builds the landing
+page and docs, then verifies local links and assets. Tests, CodeQL and version
+preparation skip changes that touch only `website/` or only Markdown, except the
+import prompts that the app bundles. A change that also touches anything else
+runs them as usual. Merging a landing page change still deploys the site through
+[GitHub Pages deploy](./github-pages.md).
 
 The existing path filters select page-specific tests unless shared inputs
 require the full renderer suite. Only changed pages enter the test matrix;

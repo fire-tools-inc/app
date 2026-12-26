@@ -7,9 +7,13 @@ on:
   push:
     branches: [main]
     # The import prompts are compiled into the app; other Markdown ships no release.
+    # The installers do not contain the landing page.
     paths:
       - '**'
       - '!**/*.md'
+      - '!website/**'
+      - '!scripts/check-website.mjs'
+      - '!.github/workflows/website.yml'
       - 'docs/user/*-import-agent-prompt.md'
 
 permissions:

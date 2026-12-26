@@ -33,5 +33,13 @@ python3 -m http.server 4000 --directory dist
 # open http://localhost:4000/
 ```
 
+To check the landing page's local links and assets like the Website workflow does:
+
+```sh
+PAGES_OUT_DIR=.dev-pages npm run build:landing
+PAGES_OUT_DIR=.dev-pages npm run build:docs
+PAGES_OUT_DIR=.dev-pages npm run check:website
+```
+
 For a quick HTML/CSS-only check, `cd website && python3 -m http.server 4000`
 works too, but screenshots will not load there.

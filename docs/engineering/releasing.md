@@ -35,7 +35,8 @@ If the tag and `package.json` disagree, the `verify` job fails with:
 ## Automatic releases
 
 [`.github/workflows/version-bump.yml`](../../.github/workflows/version-bump.yml)
-handles pushes to `main`, except those that change only Markdown. The import
+handles pushes to `main`, except those that change only Markdown or the landing
+page in `website/`, which the installers do not contain. The import
 prompts in `docs/user/*-import-agent-prompt.md` still release, because the app
 bundles them:
 

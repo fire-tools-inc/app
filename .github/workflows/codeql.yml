@@ -3,10 +3,10 @@ name: CodeQL
 on:
   push:
     branches: [main]
-    paths-ignore: ['**/*.md']
+    paths-ignore: ['**/*.md', 'website/**', 'scripts/check-website.mjs']
   pull_request:
     branches: [main]
-    paths-ignore: ['**/*.md']
+    paths-ignore: ['**/*.md', 'website/**', 'scripts/check-website.mjs']
   schedule:
     - cron: '17 6 * * 1'
 
