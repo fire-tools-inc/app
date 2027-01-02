@@ -46,6 +46,10 @@ brew install --cask synctune-io/tap/fire-tools
 This needs macOS 13 or later and picks the Apple Silicon or Intel build for you.
 macOS still blocks the first launch, as described [below](#macos-gatekeeper).
 
+Installed it from `mbianchidev/tap`? That tap is closing.
+[Move to the new one](https://github.com/synctune-io/homebrew-tap/blob/main/docs/migrating-from-mbianchidev-tap.md),
+and don't skip the `brew trust` step: without it, Homebrew stops updating the app.
+
 Homebrew does not back up your data. Before upgrading, use **Create backup now**
 in Settings and quit Fire Tools:
 
