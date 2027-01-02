@@ -98,10 +98,10 @@ native-module or startup failures.
 With [Homebrew](https://brew.sh) on macOS 13 or later:
 
 ```sh
-brew install --cask mbianchidev/tap/fire-tools
+brew install --cask synctune-io/tap/fire-tools
 ```
 
-The [cask guide](https://github.com/mbianchidev/homebrew-tap/blob/main/docs/fire-tools.md)
+The [cask guide](https://github.com/synctune-io/homebrew-tap/blob/main/docs/fire-tools.md)
 covers first launch, upgrades and removal. New releases reach the tap after its
 hourly check.
 
